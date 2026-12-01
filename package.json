@@ -56,19 +56,19 @@
     "scenerystack": "^3.0.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.9",
     "@playwright/test": "^1.65.1",
     "@swc/core": "^1.15.3",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "dependency-cruiser": "^18.9.0",
     "happy-dom": "^21.0.4",
     "knip": "^6.48.0",
     "png-to-ico": "^3.0.2",
     "sharp": "^0.35.5",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=26"
