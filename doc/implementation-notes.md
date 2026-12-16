@@ -64,7 +64,10 @@ shared physics module.
 **Canvas placement.** The sample pixels are uploaded to a reusable offscreen canvas with
 `putImageData`, then drawn into Scenery's canvas with `drawImage`. The latter respects the
 node's translation, scale, clipping and opacity; writing pixels directly to Scenery's canvas
-would ignore those effects and place the image at the display origin.
+would ignore those effects and place the image at the display origin. Both `FringePatternNode`
+and Mach-Zehnder's `PhotonMarksNode` keep `canvasBounds` under component control
+(`StrictOmit<CanvasNodeOptions, "canvasBounds">`), always setting `new Bounds2(0, 0, size, size)`
+so callers cannot override the detector bounds.
 
 **Repaint policy.** The pattern is repainted when its `FringeSpec` changes, not on a clock. A
 static scene costs nothing.
@@ -106,17 +109,19 @@ around a line separation.
 **Dispose is not optional here.** Each chart links Properties it does not own, and so do the
 formatter Properties feeding its `accessibleParagraph`. Disposing only the multilink leaves those
 intermediates listening, which keeps the node reachable from a model that has outlived it;
-`tests/memory-leak.test.ts` covers all three charts for exactly that. The transmission plot also
-disposes the Property behind its resolution label, and its regression checks that model changes
-after disposal cannot redraw the old chart.
+`tests/memory-leak.test.ts` covers all three charts for exactly that. `IntensityProfileNode`
+disposes its chart `Multilink` *before* `super.dispose()` so redraw listeners detach prior to node
+teardown, then disposes its description Property afterward once `super.dispose()` unlinks it as
+the accessible paragraph. The transmission plot also disposes the Property behind its resolution
+label, and its regression checks that model changes after disposal cannot redraw the old chart.
 
 ## Time controls
 
-`common/TimeModel.ts` is composed into the two models that evolve on their own: `MachZehnderModel`
-(starting played, so photons flow immediately) and `FabryPerotModel` (starting paused). Each also
-exposes `stepOnce()`, which advances one frame's worth regardless of the clock — a handful of
-photons, or a three-hundredth of a cavity sweep. `createTimeControl()` in `controlFactory.ts` binds
-both to a `TimeControlNode`.
+Template-owned `src/common/TimeModel.ts` (options API) is composed into the two models that evolve
+on their own: `MachZehnderModel` (`new TimeModel({ initiallyPlaying: true })`, so photons flow
+immediately) and `FabryPerotModel` (starting paused). Each also exposes `stepOnce()`, which
+advances one frame's worth regardless of the clock — a handful of photons, or a three-hundredth of
+a cavity sweep. `createTimeControl()` in `controlFactory.ts` binds both to a `TimeControlNode`.
 
 The Fabry-Pérot's "Scan the spacing" checkbox was replaced by that control rather than joined to
 it: `scanningProperty` and `timer.isPlayingProperty` would have been two ways to stop the same
@@ -153,7 +158,10 @@ an ordinary white balance, and it is why the broadband source renders white rath
 src/
   InterferometryLabColors.ts       ProfileColorProperty entries
   InterferometryLabConstants.ts    every named magnitude, in SI or nm
+  InterferometryLabNamespace.ts    namespace registration
+  preferences/                     ?showOpticalPath query param + Preferences dialog
   common/
+    TimeModel.ts                   template-owned play/pause clock
     model/
       FringeSpec.ts                the model → renderer contract
       fringeIntensity.ts           pure per-point interference maths
@@ -171,6 +179,7 @@ src/
       spectralColor.ts             CIE XYZ colour pipeline
       sourceColor.ts               spectrum → beam colour
       LightSourcePanel.ts          shared source controls
+      InterferometryLabKeyboardHelpContent.ts
       InterferometryLabNumberControl.ts, ReadoutBlock.ts, TitledPanel.ts,
       controlFactory.ts, formatters.ts
   michelson/ | mach-zehnder/ | fabry-perot/
@@ -183,8 +192,11 @@ src/
 explicit rather than defaulted. The reason is the range problem: the same coarse slider that
 travels ±200 µm also needs nudging by tens of nanometres, because that is the scale on which the
 output changes. Every control sets its own arrow, shift-arrow and page steps, and several of them
-are only usable from the keyboard at their finest step. That is also why both screens' keyboard
-help leads with the slider section.
+are only usable from the keyboard at their finest step. That is also why all three screens'
+keyboard help (`InterferometryLabKeyboardHelpContent`) leads with `SliderControlsKeyboardHelpSection`.
+Mach-Zehnder and Fabry-Pérot pass `{ includeTimeControls: true }` so the dialog also includes
+`TimeControlsKeyboardHelpSection` for the `TimeControlNode`'s global `Alt+K` play/pause toggle;
+Michelson has no clock.
 
 The Michelson's coarse stage and the Fabry-Pérot's spacing both drive a `UnitConversionProperty`
 so the control reads micrometres while the model keeps nanometres.
@@ -204,31 +216,36 @@ several thousand of them, they are never interactive, and at that size the path 
 
 ## Tests
 
-138 vitest specs under `tests/`, environment `happy-dom` with the template's `tests/setup.ts`.
+Requires Node >= 26 (`engines.node` / `devEngines.runtime`). Vitest unit and leak tests run under
+`happy-dom` with the template's `tests/setup.ts` (`npm test`):
 
 | File | Covers |
 |---|---|
-| `spectrum.test.ts` | coherence length, visibility envelopes, doublet beats, line splitting |
-| `fringeIntensity.test.ts` | …and `intensityProfile`, including the two ports summing to a constant |
-| `fringeIntensity.test.ts` | detector geometry, two-beam and Airy intensity, finesse |
-| `refractiveIndex.test.ts` | Sellmeier against published indices, Gladstone-Dale, tilted plates |
-| `interferometerModels.test.ts` | all three screen models: derived values, controls, reset |
-| `memory-leak.test.ts` | dispose/WeakRef regression, extended to the four listening nodes |
-| `TimeModel.test.ts` | template model retained |
+| `tests/spectrum.test.ts` | coherence length, visibility envelopes, doublet beats, line splitting |
+| `tests/fringeIntensity.test.ts` | detector geometry, two-beam and Airy intensity, finesse, `intensityProfile` (including the two ports summing to a constant) |
+| `tests/refractiveIndex.test.ts` | Sellmeier against published indices, Gladstone-Dale, tilted plates |
+| `tests/interferometerModels.test.ts` | all three screen models: derived values, controls, reset |
+| `tests/TimeModel.test.ts` | template-owned play/pause clock |
+| `tests/memory-leak.test.ts` | WeakRef/GC disposal via `tests/helpers/memoryLeak.ts` (`TimeModel`, `BeamPathNode`, `FringePatternNode`, `PhotonMarksNode`, `IntensityProfileNode`, `CoherenceEnvelopeNode`, `TransmissionSpectrumNode`) |
 
 Several assertions are anchored to published numbers rather than to the implementation — N-BK7's
 index at the helium-neon and sodium lines, its Abbe number, air's refractivity — so a wrong
 constant fails rather than being locked in.
 
-**One template fix carried here.** The template's `memory-leak.test.ts` calls `forceGC()` with no
-early-exit condition in its final test, which runs all fifteen `gc()` passes and exceeds the 30 s
-timeout in this environment — it fails on a pristine template checkout too. The local copy takes
-a predicate and bails as soon as everything is collected. Worth upstreaming.
+Additional suites:
+
+- **Architecture & Biome plugins:** `tests/architecture.node-test.ts` and
+  `tests/biome-plugins.node-test.ts` (`npm run test:architecture`), plus `npm run check:architecture`
+  and `npm run check:unused`.
+- **Browser:** `tests/browser/fringe-rendering.spec.ts` (`npm run test:browser`).
+- **Fuzz & soak:** `tests/fuzz/fuzz.spec.ts` (`npm run test:fuzz`) and headless/browser memory
+  soaks in `tests/soak/headless.soak.ts` and `tests/soak/browser.spec.ts` (`npm run test:soak`).
 
 ## Documented deviations
 
 - **`src/common/view/spectralColor.ts`** replaces scenery-phet's `VisibleColor` for anything that
   gets summed, for the reasons above. `VisibleColor` is still fine for single-wavelength UI
   chrome; it is simply not additive.
-- **Constants** live in one root `InterferometryLabConstants.ts`, per the fleet default.
-- **`tests/fuzz/`** and `playwright.config.ts` are the template's, unchanged.
+- **Constants** live in one root `src/InterferometryLabConstants.ts`, per the fleet default.
+- **`tests/fuzz/`**, **`tests/soak/`**, `tests/helpers/memoryLeak.ts`, and `playwright.config.ts`
+  are template-owned.
