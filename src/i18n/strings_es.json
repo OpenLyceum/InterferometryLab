@@ -131,6 +131,12 @@
         "compensatorPlate": "Lámina compensadora en el haz",
         "insertCell": "Celda de gas en el haz",
         "pressure": "Presión de la celda de gas"
+      },
+      "responses": {
+        "armsZeroed": "Brazos igualados; la diferencia de camino óptico es cero.",
+        "countReset": "Conteo de franjas reiniciado a cero.",
+        "gasCellInserted": "Celda de gas insertada en el haz.",
+        "gasCellRemoved": "Celda de gas retirada del haz."
       }
     },
     "machZehnder": {
@@ -159,6 +165,13 @@
         "photonRate": "Tasa de emisión de fotones",
         "whichPath": "Marcador de camino",
         "clearCounts": "Borrar los conteos de fotones"
+      },
+      "responses": {
+        "whichPathOn": "Marcador de camino activado; el patrón de interferencia desaparece.",
+        "whichPathOff": "Marcador de camino desactivado; el patrón de interferencia reaparece.",
+        "countsCleared": "Conteos de fotones borrados.",
+        "sampleInserted": "Lámina de muestra insertada en el haz.",
+        "sampleRemoved": "Lámina de muestra retirada del haz."
       }
     },
     "fabryPerot": {
@@ -179,6 +192,10 @@
         "absorptance": "Absorción de los espejos",
         "spacing": "Separación de los espejos",
         "scanCavity": "Barrer la separación de los espejos"
+      },
+      "responses": {
+        "twinLineAdded": "Segunda línea añadida a la fuente.",
+        "twinLineRemoved": "Segunda línea retirada de la fuente."
       }
     }
   },

@@ -131,6 +131,12 @@
         "compensatorPlate": "Compensator plate in the beam",
         "insertCell": "Gas cell in the beam",
         "pressure": "Gas cell pressure"
+      },
+      "responses": {
+        "armsZeroed": "Arms equalized; optical path difference is zero.",
+        "countReset": "Fringe count reset to zero.",
+        "gasCellInserted": "Gas cell inserted in the beam.",
+        "gasCellRemoved": "Gas cell removed from the beam."
       }
     },
     "machZehnder": {
@@ -159,6 +165,13 @@
         "photonRate": "Photon emission rate",
         "whichPath": "Which-path marker",
         "clearCounts": "Clear the photon counts"
+      },
+      "responses": {
+        "whichPathOn": "Which-path marker on; interference pattern erased.",
+        "whichPathOff": "Which-path marker off; interference pattern restored.",
+        "countsCleared": "Photon counts cleared.",
+        "sampleInserted": "Sample slide inserted in the beam.",
+        "sampleRemoved": "Sample slide removed from the beam."
       }
     },
     "fabryPerot": {
@@ -179,6 +192,10 @@
         "absorptance": "Mirror absorption",
         "spacing": "Mirror spacing",
         "scanCavity": "Scan the mirror spacing"
+      },
+      "responses": {
+        "twinLineAdded": "Second source line added.",
+        "twinLineRemoved": "Second source line removed."
       }
     }
   },

@@ -23,7 +23,9 @@ export class FabryPerotSourcePanel extends TitledPanel {
     const strings = StringManager.getInstance();
     const fabryPerot = strings.getFabryPerotStrings();
     const units = strings.getUnits();
-    const a11y = strings.getFabryPerotA11yStrings().controls;
+    const fabryPerotA11y = strings.getFabryPerotA11yStrings();
+    const a11y = fabryPerotA11y.controls;
+    const responses = fabryPerotA11y.responses;
 
     const wavelengthControl = new InterferometryLabNumberControl(
       strings.getCommon().wavelengthStringProperty,
@@ -44,6 +46,10 @@ export class FabryPerotSourcePanel extends TitledPanel {
       model.twinLineProperty,
       fabryPerot.twinLineStringProperty,
       a11y.twinLineStringProperty,
+      {
+        accessibleContextResponseChecked: responses.twinLineAddedStringProperty,
+        accessibleContextResponseUnchecked: responses.twinLineRemovedStringProperty,
+      },
     );
 
     const separationControl = new InterferometryLabNumberControl(

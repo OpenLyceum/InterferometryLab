@@ -26,12 +26,18 @@ export class MichelsonGasCellPanel extends TitledPanel {
     const strings = StringManager.getInstance();
     const michelson = strings.getMichelsonStrings();
     const units = strings.getUnits();
-    const a11y = strings.getMichelsonA11yStrings().controls;
+    const michelsonA11y = strings.getMichelsonA11yStrings();
+    const a11y = michelsonA11y.controls;
+    const responses = michelsonA11y.responses;
 
     const insertCheckbox = createCheckbox(
       model.gasCellEnabledProperty,
       michelson.insertCellStringProperty,
       a11y.insertCellStringProperty,
+      {
+        accessibleContextResponseChecked: responses.gasCellInsertedStringProperty,
+        accessibleContextResponseUnchecked: responses.gasCellRemovedStringProperty,
+      },
     );
 
     const pressureControl = new InterferometryLabNumberControl(

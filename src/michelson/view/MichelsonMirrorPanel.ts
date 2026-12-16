@@ -31,7 +31,9 @@ export class MichelsonMirrorPanel extends TitledPanel {
     const strings = StringManager.getInstance();
     const michelson = strings.getMichelsonStrings();
     const units = strings.getUnits();
-    const a11y = strings.getMichelsonA11yStrings().controls;
+    const michelsonA11y = strings.getMichelsonA11yStrings();
+    const a11y = michelsonA11y.controls;
+    const responses = michelsonA11y.responses;
 
     // The model works in nanometres; a coarse stage that reads "150000 nm" is
     // unusable, so the control drives a two-way micrometre view of the same value.
@@ -71,13 +73,19 @@ export class MichelsonMirrorPanel extends TitledPanel {
 
     const zeroButton = createPushButton(
       michelson.zeroTheArmsStringProperty,
-      () => model.zeroTheArms(),
+      () => {
+        model.zeroTheArms();
+        zeroButton.addAccessibleContextResponse(responses.armsZeroedStringProperty);
+      },
       a11y.zeroTheArmsStringProperty,
     );
 
     const resetCountButton = createPushButton(
       michelson.resetCountStringProperty,
-      () => model.resetFringeCount(),
+      () => {
+        model.resetFringeCount();
+        resetCountButton.addAccessibleContextResponse(responses.countResetStringProperty);
+      },
       a11y.resetCountStringProperty,
     );
 

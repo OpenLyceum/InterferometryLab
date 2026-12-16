@@ -33,12 +33,18 @@ export class MachZehnderSamplePanel extends TitledPanel {
     const strings = StringManager.getInstance();
     const machZehnder = strings.getMachZehnderStrings();
     const units = strings.getUnits();
-    const a11y = strings.getMachZehnderA11yStrings().controls;
+    const machZehnderA11y = strings.getMachZehnderA11yStrings();
+    const a11y = machZehnderA11y.controls;
+    const responses = machZehnderA11y.responses;
 
     const insertCheckbox = createCheckbox(
       model.sampleEnabledProperty,
       machZehnder.insertSampleStringProperty,
       a11y.insertSampleStringProperty,
+      {
+        accessibleContextResponseChecked: responses.sampleInsertedStringProperty,
+        accessibleContextResponseUnchecked: responses.sampleRemovedStringProperty,
+      },
     );
 
     const thicknessControl = new InterferometryLabNumberControl(

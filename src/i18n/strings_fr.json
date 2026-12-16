@@ -131,6 +131,12 @@
         "compensatorPlate": "Lame compensatrice dans le faisceau",
         "insertCell": "Cuve à gaz dans le faisceau",
         "pressure": "Pression de la cuve à gaz"
+      },
+      "responses": {
+        "armsZeroed": "Bras égalisés ; la différence de marche est nulle.",
+        "countReset": "Compteur de franges remis à zéro.",
+        "gasCellInserted": "Cuve à gaz insérée dans le faisceau.",
+        "gasCellRemoved": "Cuve à gaz retirée du faisceau."
       }
     },
     "machZehnder": {
@@ -159,6 +165,13 @@
         "photonRate": "Taux d'émission des photons",
         "whichPath": "Marqueur de chemin",
         "clearCounts": "Effacer les comptages de photons"
+      },
+      "responses": {
+        "whichPathOn": "Marqueur de chemin activé ; la figure d'interférence disparaît.",
+        "whichPathOff": "Marqueur de chemin désactivé ; la figure d'interférence réapparaît.",
+        "countsCleared": "Comptages de photons effacés.",
+        "sampleInserted": "Lame échantillon insérée dans le faisceau.",
+        "sampleRemoved": "Lame échantillon retirée du faisceau."
       }
     },
     "fabryPerot": {
@@ -179,6 +192,10 @@
         "absorptance": "Absorption des miroirs",
         "spacing": "Écartement des miroirs",
         "scanCavity": "Balayer l'écartement des miroirs"
+      },
+      "responses": {
+        "twinLineAdded": "Seconde raie ajoutée à la source.",
+        "twinLineRemoved": "Seconde raie retirée de la source."
       }
     }
   },

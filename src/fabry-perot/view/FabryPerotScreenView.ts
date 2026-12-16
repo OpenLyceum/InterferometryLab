@@ -15,6 +15,7 @@ import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
 import { HBox, Node } from "scenerystack/scenery";
 import { ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
+import { Utterance } from "scenerystack/utterance-queue";
 import { FLAT_RESET_ALL_BUTTON_OPTIONS } from "../../common/InterferometryLabButtonOptions.js";
 import { DetectorScreenNode } from "../../common/view/DetectorScreenNode.js";
 import { lengthProperty, percentProperty, plainProperty, unitProperty } from "../../common/view/formatters.js";
@@ -132,6 +133,17 @@ export class FabryPerotScreenView extends ScreenView {
         pdomOrder: [sourcePanel, cavityPanel, resetAllButton],
       }),
     );
+
+    const fabryPerotA11y = strings.getFabryPerotA11yStrings();
+    const resolvedUtterance = new Utterance();
+    model.resolvedProperty.lazyLink((resolved) => {
+      if (model.twinLineProperty.value) {
+        resolvedUtterance.alert = resolved
+          ? fabryPerotA11y.resolvedDetailStringProperty.value
+          : fabryPerotA11y.unresolvedDetailStringProperty.value;
+        this.addAccessibleContextResponse(resolvedUtterance);
+      }
+    });
   }
 
   public reset(): void {

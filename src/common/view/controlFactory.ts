@@ -11,9 +11,10 @@ import { CONTROL_FACTORY_SETTINGS } from "../../InterferometryLabConstants.js";
  */
 
 import type { PhetioProperty, Property, TReadOnlyProperty } from "scenerystack/axon";
+import { combineOptions } from "scenerystack/phet-core";
 import { Text } from "scenerystack/scenery";
 import { PhetFont, TimeControlNode } from "scenerystack/scenery-phet";
-import { Checkbox, RectangularPushButton } from "scenerystack/sun";
+import { Checkbox, type CheckboxOptions, RectangularPushButton } from "scenerystack/sun";
 import InterferometryLabColors from "../../InterferometryLabColors.js";
 import { LABEL_FONT_SIZE, MIRROR_TILT_RANGE_URAD } from "../../InterferometryLabConstants.js";
 import { StringManager } from "../../i18n/StringManager.js";
@@ -35,6 +36,7 @@ export function createCheckbox(
   property: PhetioProperty<boolean>,
   label: TReadOnlyProperty<string>,
   accessibleName: TReadOnlyProperty<string>,
+  providedOptions?: CheckboxOptions,
 ): Checkbox {
   return new Checkbox(
     property,
@@ -43,15 +45,18 @@ export function createCheckbox(
       fill: InterferometryLabColors.textColorProperty,
       maxWidth: CONTROL_FACTORY_SETTINGS.CREATE_CHECKBOX_MAX_WIDTH,
     }),
-    {
-      accessibleName,
-      // Light tick/border on the dark panel fill — not controlSurfaceText, which
-      // is for labels on white chrome.
-      checkboxColor: InterferometryLabColors.textColorProperty,
-      checkboxColorBackground: InterferometryLabColors.panelBackgroundColorProperty,
-      spacing: CONTROL_FACTORY_SETTINGS.CREATE_CHECKBOX_SPACING,
-      boxWidth: CONTROL_FACTORY_SETTINGS.CREATE_CHECKBOX_BOX_WIDTH,
-    },
+    combineOptions<CheckboxOptions>(
+      {
+        accessibleName,
+        // Light tick/border on the dark panel fill — not controlSurfaceText, which
+        // is for labels on white chrome.
+        checkboxColor: InterferometryLabColors.textColorProperty,
+        checkboxColorBackground: InterferometryLabColors.panelBackgroundColorProperty,
+        spacing: CONTROL_FACTORY_SETTINGS.CREATE_CHECKBOX_SPACING,
+        boxWidth: CONTROL_FACTORY_SETTINGS.CREATE_CHECKBOX_BOX_WIDTH,
+      },
+      providedOptions,
+    ),
   );
 }
 

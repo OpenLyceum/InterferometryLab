@@ -31,7 +31,9 @@ export class MachZehnderModePanel extends TitledPanel {
   public constructor(model: MachZehnderModel, contentWidth: number) {
     const strings = StringManager.getInstance();
     const machZehnder = strings.getMachZehnderStrings();
-    const a11y = strings.getMachZehnderA11yStrings().controls;
+    const machZehnderA11y = strings.getMachZehnderA11yStrings();
+    const a11y = machZehnderA11y.controls;
+    const responses = machZehnderA11y.responses;
 
     const modeLabel = (text: typeof machZehnder.classicalStringProperty) =>
       new Text(text, {
@@ -91,6 +93,10 @@ export class MachZehnderModePanel extends TitledPanel {
       model.whichPathProperty,
       machZehnder.whichPathStringProperty,
       a11y.whichPathStringProperty,
+      {
+        accessibleContextResponseChecked: responses.whichPathOnStringProperty,
+        accessibleContextResponseUnchecked: responses.whichPathOffStringProperty,
+      },
     );
 
     const counts = new ReadoutBlock([
@@ -101,7 +107,10 @@ export class MachZehnderModePanel extends TitledPanel {
 
     const clearButton = createPushButton(
       machZehnder.clearCountsStringProperty,
-      () => model.clearCounts(),
+      () => {
+        model.clearCounts();
+        clearButton.addAccessibleContextResponse(responses.countsClearedStringProperty);
+      },
       a11y.clearCountsStringProperty,
     );
 
