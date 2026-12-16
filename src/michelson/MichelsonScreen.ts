@@ -41,7 +41,7 @@ export class MichelsonScreen extends Screen<MichelsonModel, MichelsonScreenView>
       optionize<MichelsonScreenOptions, EmptySelfOptions, ScreenOptions>()(
         {
           backgroundColorProperty: InterferometryLabColors.backgroundColorProperty,
-          createKeyboardHelpNode: () => new InterferometryLabKeyboardHelpContent(),
+          createKeyboardHelpNode: () => new InterferometryLabKeyboardHelpContent({ includeComboBox: true }),
           homeScreenIcon: createMichelsonIcon(),
           navigationBarIcon: createMichelsonIcon(),
         },

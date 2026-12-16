@@ -25,11 +25,7 @@
     "detectorPosition": "Position sur le détecteur",
     "detector": "Détecteur",
     "readings": "Mesures",
-    "laser": "Laser",
     "beamSplitter": "Séparatrice",
-    "mirror": "Miroir",
-    "movableMirror": "Miroir mobile",
-    "fixedMirror": "Miroir fixe",
     "screen": "Écran",
     "unlimited": "illimitée"
   },
@@ -85,7 +81,6 @@
     "clearCounts": "Effacer les comptages",
     "portA": "Port A",
     "portB": "Port B",
-    "counts": "Comptages",
     "photonsEmitted": "Photons émis"
   },
   "fabryPerot": {
@@ -102,7 +97,6 @@
     "sourceLines": "Source",
     "twinLine": "Ajouter une seconde raie",
     "lineSeparation": "Écart entre les raies",
-    "transmission": "Transmission",
     "spectrum": "Spectre de transmission",
     "resolved": "Les deux raies sont résolues",
     "unresolved": "Les deux raies ne sont pas résolues"

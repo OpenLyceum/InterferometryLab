@@ -41,7 +41,8 @@ export class MachZehnderScreen extends Screen<MachZehnderModel, MachZehnderScree
       optionize<MachZehnderScreenOptions, EmptySelfOptions, ScreenOptions>()(
         {
           backgroundColorProperty: InterferometryLabColors.backgroundColorProperty,
-          createKeyboardHelpNode: () => new InterferometryLabKeyboardHelpContent({ includeTimeControls: true }),
+          createKeyboardHelpNode: () =>
+            new InterferometryLabKeyboardHelpContent({ includeTimeControls: true, includeComboBox: true }),
           homeScreenIcon: createMachZehnderIcon(),
           navigationBarIcon: createMachZehnderIcon(),
         },

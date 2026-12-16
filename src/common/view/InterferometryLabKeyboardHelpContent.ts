@@ -18,6 +18,7 @@
 
 import {
   BasicActionsKeyboardHelpSection,
+  ComboBoxKeyboardHelpSection,
   type KeyboardHelpSection,
   SliderControlsKeyboardHelpSection,
   TimeControlsKeyboardHelpSection,
@@ -27,15 +28,25 @@ import {
 export type InterferometryLabKeyboardHelpContentOptions = {
   /** Document the TimeControlNode's Alt+K play/pause (screens with a clock only). */
   includeTimeControls?: boolean;
+  /** Document ComboBox navigation (screens with a light-source picker only). */
+  includeComboBox?: boolean;
 };
 
 export class InterferometryLabKeyboardHelpContent extends TwoColumnKeyboardHelpContent {
   public constructor(options?: InterferometryLabKeyboardHelpContentOptions) {
+    const leftSections: KeyboardHelpSection[] = [new SliderControlsKeyboardHelpSection()];
     const rightSections: KeyboardHelpSection[] = [];
+    if (options?.includeComboBox) {
+      rightSections.push(new ComboBoxKeyboardHelpSection());
+    }
     if (options?.includeTimeControls) {
-      rightSections.push(new TimeControlsKeyboardHelpSection());
+      if (options.includeComboBox) {
+        leftSections.push(new TimeControlsKeyboardHelpSection());
+      } else {
+        rightSections.push(new TimeControlsKeyboardHelpSection());
+      }
     }
     rightSections.push(new BasicActionsKeyboardHelpSection());
-    super([new SliderControlsKeyboardHelpSection()], rightSections);
+    super(leftSections, rightSections);
   }
 }
