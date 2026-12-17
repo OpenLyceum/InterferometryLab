@@ -68,12 +68,17 @@ micrometer, mirror tilt) only reach their useful precision via shift-arrow.
 
 ## Compliance carve-outs
 
-- **Hardcoded colors:** `src/common/view/spectralColor.ts` and `sourceColor.ts` construct colours in
-  code. The compliance grep flags `new Color(...)` and `encodeSrgb(...)` as possible hardcoded
-  colors. They are not theme colours — they are the output of a wavelength-to-colour computation,
-  which is physics, not styling. Every *themeable* colour lives in `InterferometryLabColors.ts`.
-  `scenery-phet`'s `VisibleColor` is deliberately not used for anything that gets summed, for the
-  reasons in the implementation notes.
+None. This sim follows the template, the compliance audit and the skill probes without approved deviations.
+
+## Design decisions
+
+Deliberate departures from fleet conventions, kept here to explain them. No Baton check reads this section; exemptions a check needs stay under Compliance carve-outs.
+
+- **Computed colours of light.** `src/common/view/spectralColor.ts` and `sourceColor.ts` construct
+  colours in code. They are not theme colours — they are the output of a wavelength-to-colour
+  computation, which is physics, not styling. Every *themeable* colour lives in
+  `InterferometryLabColors.ts`. `scenery-phet`'s `VisibleColor` is deliberately not used for anything
+  that gets summed, for the reasons in the implementation notes.
 
 ## Testing
 
