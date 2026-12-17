@@ -81,6 +81,6 @@
     }
   },
   "allowScripts": {
-    "@swc/core@1.16.22": true
+    "@swc/core@1.16.30": true
   }
 }
