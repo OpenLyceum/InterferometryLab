@@ -49,24 +49,42 @@ export type DescribeDisposalLeaksOptions = {
 type HasListenerCount = { getListenerCount(): number };
 
 /**
+ * Post-gc waits when early-exit refs are given: short first, so the common case (target
+ * collectable on the first unpinned pass) returns in a few ms, then 50 ms steps so the
+ * total budget (~740 ms) matches the fixed schedule for objects freed by late timers.
+ */
+const EARLY_EXIT_DELAYS_MS: readonly number[] = [0, 5, 10, 25, ...new Array<number>(14).fill(50)];
+
+/** Post-gc waits without refs: there is no early exit, so keep the full fixed schedule. */
+const FIXED_DELAYS_MS: readonly number[] = new Array<number>(15).fill(50);
+
+const sleep = (ms: number): Promise<void> => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
  * Force garbage collection with multiple passes, returning as soon as every given
- * reference is confirmed collected. The setTimeout(0) yield after a live deref()
- * avoids the WeakRef macrotask-liveness pin. Without refs the loop always runs all
- * passes, which on a slow gc() can exceed the Vitest testTimeout — pass refs when
- * you have them.
+ * reference is confirmed collected. A WeakRef created or deref()'d in the current
+ * macrotask pins its target until that task ends, so the first gc() runs after a
+ * setTimeout(0) yield, and each live deref() is followed by another yield. With refs the
+ * waits back off (0 → 5 → 10 → 25 → 50 ms); without refs the loop always runs all
+ * passes at 50 ms, which on a slow gc() can exceed the Vitest testTimeout — pass refs
+ * when you have them.
  *
  * @public
  */
 export async function forceGC(earlyExitRefs?: WeakRef<object> | readonly WeakRef<object>[]): Promise<void> {
   const refs = earlyExitRefs === undefined ? [] : Array.isArray(earlyExitRefs) ? earlyExitRefs : [earlyExitRefs];
-  for (let i = 0; i < 15; i++) {
+  const delays = refs.length > 0 ? EARLY_EXIT_DELAYS_MS : FIXED_DELAYS_MS;
+  if (refs.length > 0) {
+    await sleep(0);
+  }
+  for (const delay of delays) {
     globalThis.gc?.();
-    await new Promise<void>((r) => setTimeout(r, 50));
+    await sleep(delay);
     if (refs.length > 0 && refs.every((ref) => ref.deref() === undefined)) {
       return;
     }
     if (refs.length > 0) {
-      await new Promise<void>((r) => setTimeout(r, 0));
+      await sleep(0);
     }
   }
 }
