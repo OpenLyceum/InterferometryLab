@@ -14,6 +14,10 @@ concurrency:
 
 jobs:
   deploy:
+    # Private repos can't publish to Pages, and Baton's skip-private notice job would
+    # bill a runner minute on every push. A skipped caller job bills nothing, and the
+    # guard is always true on a public repo.
+    if: ${{ !github.event.repository.private }}
     uses: OpenLyceum/Baton/.github/workflows/deploy.yml@main
     permissions:
       contents: read

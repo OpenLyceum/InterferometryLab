@@ -32,9 +32,13 @@ jobs:
   compliance:
     uses: OpenLyceum/Baton/.github/workflows/shared-compliance-check.yml@main
 
+  # Private repos have Code Security off, so the shared CodeQL and dependency-review
+  # workflows would only bill a runner minute to skip themselves. A skipped caller job
+  # bills nothing, and the guard is always true on a public repo.
   dependency-review:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.repository.private
     uses: OpenLyceum/Baton/.github/workflows/shared-dependency-review.yml@main
 
   codeql:
+    if: ${{ !github.event.repository.private }}
     uses: OpenLyceum/Baton/.github/workflows/shared-codeql.yml@main
