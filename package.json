@@ -65,7 +65,7 @@
     "knip": "^6.55.0",
     "png-to-ico": "^3.0.2",
     "sharp": "^0.35.6",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
