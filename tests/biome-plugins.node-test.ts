@@ -171,6 +171,23 @@ test("no-hardcoded-text flags literal display words only", () => {
   assert.deepEqual(lines(hits, "StringManager"), [1, 2, 3, 13]);
 });
 
+test("no-manual-placeholder-replace flags String.replace on {{placeholders}}", () => {
+  const hits = lint({
+    "src/a.ts": [
+      'pattern.replace("{{value}}", v);',
+      'pattern.replaceAll("{{value}}", v);',
+      "pattern.replace(/\\{\\{(\\w+)\\}\\}/g, fill);",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the fixture is source text with a template literal
+      "pattern.replace(`{{${key}}}`, v);",
+      "StringUtils.fillIn(pattern, { value: v });",
+      'name.replace("_", " ");',
+      'name.replace(/\\s+/g, " ");',
+      "",
+    ].join("\n"),
+  });
+  assert.deepEqual(lines(hits, "PatternStringProperty"), [1, 2, 3, 4]);
+});
+
 test("no-inline-color flags hardcoded colors outside *Colors.ts", () => {
   const source = [
     "new Color(255, 0, 0);",

@@ -56,9 +56,9 @@ export class FabryPerotScreenView extends ScreenView {
     super(options);
 
     const strings = StringManager.getInstance();
-    const common = strings.getCommon();
+    const common = strings.getCommonStrings();
     const fabryPerot = strings.getFabryPerotStrings();
-    const units = strings.getUnits();
+    const units = strings.getUnitStrings();
 
     const tableNode = new FabryPerotTableNode(model, preferences);
 

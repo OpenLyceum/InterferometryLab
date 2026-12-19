@@ -17,6 +17,15 @@
  * 2. Add the same key + translated value to ALL other locale files
  *    (TypeScript will show an error here if any locale is missing a key)
  * 3. Expose the new StringProperty via a new getter method below
+ *
+ * ── JSON and getter layout (fleet standard, see Baton CONVENTIONS.md §4) ──────
+ * Top-level keys, in order: "title", "screens", domain groups, "a11y", "preferences".
+ * Accessibility text is nested per screen: "a11y.<screenKey>" matches "screens.<screenKey>";
+ * text shared by several screens goes in "a11y.common".
+ * Getters: getTitleStringProperty, getScreenNames, getA11yStrings (whole a11y tree),
+ * get<Screen>A11yStrings (one screen), getPreferences, and get<Group>Strings for every
+ * other top-level group. Fill {{placeholders}} with PatternStringProperty or
+ * StringUtils.fillIn, never String.replace.
  */
 
 import type { ReadOnlyProperty } from "scenerystack/axon";
@@ -89,12 +98,12 @@ export class StringManager {
   }
 
   /** Labels shared by more than one screen: source names, optic names, readout labels. */
-  public getCommon() {
+  public getCommonStrings() {
     return stringProperties.common;
   }
 
   /** Unit-formatting patterns; each takes a `{{value}}` placeholder. */
-  public getUnits() {
+  public getUnitStrings() {
     return stringProperties.units;
   }
 
@@ -131,6 +140,11 @@ export class StringManager {
   /** Accessibility strings for the Fabry-Perot screen. */
   public getFabryPerotA11yStrings() {
     return stringProperties.a11y.fabryPerot;
+  }
+
+  /** Accessibility strings for every screen, one group per screen key. */
+  public getA11yStrings() {
+    return stringProperties.a11y;
   }
 
   /**

@@ -25,7 +25,7 @@ export class MichelsonGasCellPanel extends TitledPanel {
   public constructor(model: MichelsonModel, contentWidth: number) {
     const strings = StringManager.getInstance();
     const michelson = strings.getMichelsonStrings();
-    const units = strings.getUnits();
+    const units = strings.getUnitStrings();
     const michelsonA11y = strings.getMichelsonA11yStrings();
     const a11y = michelsonA11y.controls;
     const responses = michelsonA11y.responses;

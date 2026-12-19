@@ -141,7 +141,7 @@ export function createTiltControl(
 ): InterferometryLabNumberControl {
   return new InterferometryLabNumberControl(title, valueProperty, MIRROR_TILT_RANGE_URAD, {
     accessibleName,
-    valuePattern: StringManager.getInstance().getUnits().microradiansStringProperty,
+    valuePattern: StringManager.getInstance().getUnitStrings().microradiansStringProperty,
     decimals: 0,
     delta: 1,
     keyboardStep: CONTROL_FACTORY_SETTINGS.CREATE_TILT_CONTROL_KEYBOARD_STEP,

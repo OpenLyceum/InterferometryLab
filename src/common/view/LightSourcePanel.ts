@@ -43,8 +43,8 @@ export type LightSourcePanelOptions = {
 export class LightSourcePanel extends TitledPanel {
   public constructor(model: LightSourceModel, options: LightSourcePanelOptions) {
     const strings = StringManager.getInstance();
-    const common = strings.getCommon();
-    const units = strings.getUnits();
+    const common = strings.getCommonStrings();
+    const units = strings.getUnitStrings();
 
     const items: ComboBoxItem<SourceType>[] = model.availableTypes.map((type) => {
       const label = type.labelStringProperty(common);

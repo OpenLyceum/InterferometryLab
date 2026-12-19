@@ -74,7 +74,7 @@ export class MachZehnderTableNode extends Node {
     super();
 
     const strings = StringManager.getInstance();
-    const common = strings.getCommon();
+    const common = strings.getCommonStrings();
     const machZehnder = strings.getMachZehnderStrings();
 
     const beamColor = sourceColorProperty(model.lightSource.groupsProperty);

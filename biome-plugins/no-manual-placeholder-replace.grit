@@ -1,0 +1,22 @@
+// Flags filling a {{placeholder}} pattern string by hand with String.replace / replaceAll.
+// Use PatternStringProperty (scenerystack/axon) for text a node displays, or
+// StringUtils.fillIn (scenerystack/phetcommon) for a string built on demand: both check
+// placeholder names and handle repeated placeholders, and a PatternStringProperty follows
+// locale changes. Matches a string literal, template literal or regex literal containing {{.
+// Suppress a deliberate use with: // biome-ignore lint/plugin/no-manual-placeholder-replace: <reason>
+// GritQL regexes here must use non-capturing groups (?:...); a plain (...) silently never matches.
+language js
+
+`$target.$method($pattern, $...)` where {
+  $method <: or { `replace`, `replaceAll` },
+  or {
+    $pattern <: JsStringLiteralExpression() where { $pattern <: r"(?s).*\{\{.*" },
+    $pattern <: JsTemplateExpression() where { $pattern <: r"(?s).*\{\{.*" },
+    $pattern <: JsRegexLiteralExpression() where { $pattern <: r"(?s).*(?:\\\{\\\{|\{\{).*" }
+  },
+  register_diagnostic(
+    span = $pattern,
+    message = "Fill {{placeholders}} with PatternStringProperty or StringUtils.fillIn, not String.replace.",
+    severity = "warn"
+  )
+}
