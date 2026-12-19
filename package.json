@@ -56,13 +56,13 @@
     "scenerystack": "^3.0.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@playwright/test": "^1.66.0",
     "@swc/core": "^1.16.30",
     "@types/node": "^26.6.12",
     "dependency-cruiser": "^18.9.1",
     "happy-dom": "^21.0.4",
-    "knip": "^6.55.0",
+    "knip": "^6.57.0",
     "png-to-ico": "^3.0.2",
     "sharp": "^0.35.6",
     "typescript": "^7.1.2",

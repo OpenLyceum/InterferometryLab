@@ -23,13 +23,19 @@ permissions:
   pull-requests: write
 
 jobs:
+  # The weekly schedule catches dependency and upstream drift on public sims, where
+  # Actions minutes are free. On a private repo it bills ~5 minutes a week for a
+  # commit that already passed CI, so skip it there. The guard sits on the caller
+  # job because a reusable workflow that skips itself still bills a runner minute.
   ci:
+    if: github.event_name != 'schedule' || !github.event.repository.private
     uses: OpenLyceum/Baton/.github/workflows/ci.yml@main
     with:
       run-architecture: true
       unused-mode: required
 
   compliance:
+    if: github.event_name != 'schedule' || !github.event.repository.private
     uses: OpenLyceum/Baton/.github/workflows/shared-compliance-check.yml@main
 
   # Private repos have Code Security off, so the shared CodeQL and dependency-review
