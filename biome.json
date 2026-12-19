@@ -180,6 +180,7 @@
         "./biome-plugins/no-screen-view-pdom-order.grit",
         "./biome-plugins/require-property-suffix.grit",
         "./biome-plugins/no-hardcoded-text.grit",
+        "./biome-plugins/no-manual-placeholder-replace.grit",
         {
           "path": "./biome-plugins/no-inline-color.grit",
           "includes": ["**", "!**/*Colors.ts"]

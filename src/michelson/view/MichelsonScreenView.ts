@@ -60,7 +60,7 @@ export class MichelsonScreenView extends ScreenView {
     super(options);
 
     const strings = StringManager.getInstance();
-    const common = strings.getCommon();
+    const common = strings.getCommonStrings();
     const a11y = strings.getMichelsonA11yStrings().controls;
 
     // Combo-box popups must be added above everything else, so they get their

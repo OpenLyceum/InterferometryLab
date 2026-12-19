@@ -79,7 +79,7 @@ export class MachZehnderModePanel extends TitledPanel {
       PHOTON_RATE_RANGE,
       {
         accessibleName: a11y.photonRateStringProperty,
-        valuePattern: strings.getUnits().perSecondStringProperty,
+        valuePattern: strings.getUnitStrings().perSecondStringProperty,
         decimals: 0,
         delta: MACH_ZEHNDER_MODE_PANEL_SETTINGS.RATE_CONTROL_DELTA,
         keyboardStep: MACH_ZEHNDER_MODE_PANEL_SETTINGS.RATE_CONTROL_KEYBOARD_STEP,

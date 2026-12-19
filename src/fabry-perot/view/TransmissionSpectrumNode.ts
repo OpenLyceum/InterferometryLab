@@ -139,7 +139,7 @@ export class TransmissionSpectrumNode extends VBox {
       fill: InterferometryLabColors.textColorProperty,
     });
 
-    const axisLabel = new Text(StringManager.getInstance().getCommon().wavelengthStringProperty, {
+    const axisLabel = new Text(StringManager.getInstance().getCommonStrings().wavelengthStringProperty, {
       font: new PhetFont(LABEL_FONT_SIZE - 1),
       fill: InterferometryLabColors.plotAxisColorProperty,
     });

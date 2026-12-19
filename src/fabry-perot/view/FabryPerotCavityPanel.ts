@@ -29,7 +29,7 @@ export class FabryPerotCavityPanel extends TitledPanel {
   public constructor(model: FabryPerotModel, contentWidth: number) {
     const strings = StringManager.getInstance();
     const fabryPerot = strings.getFabryPerotStrings();
-    const units = strings.getUnits();
+    const units = strings.getUnitStrings();
     const a11y = strings.getFabryPerotA11yStrings().controls;
 
     const reflectanceControl = new InterferometryLabNumberControl(

@@ -22,13 +22,13 @@ export class FabryPerotSourcePanel extends TitledPanel {
   public constructor(model: FabryPerotModel, contentWidth: number) {
     const strings = StringManager.getInstance();
     const fabryPerot = strings.getFabryPerotStrings();
-    const units = strings.getUnits();
+    const units = strings.getUnitStrings();
     const fabryPerotA11y = strings.getFabryPerotA11yStrings();
     const a11y = fabryPerotA11y.controls;
     const responses = fabryPerotA11y.responses;
 
     const wavelengthControl = new InterferometryLabNumberControl(
-      strings.getCommon().wavelengthStringProperty,
+      strings.getCommonStrings().wavelengthStringProperty,
       model.wavelengthProperty,
       WAVELENGTH_RANGE_NM,
       {

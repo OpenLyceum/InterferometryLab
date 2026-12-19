@@ -35,7 +35,7 @@ export class MichelsonScreenSummaryContent extends ScreenSummaryContent {
   public constructor(model: MichelsonModel) {
     const strings = StringManager.getInstance();
     const a11y = strings.getMichelsonA11yStrings();
-    const common = strings.getCommon();
+    const common = strings.getCommonStrings();
 
     // The source's localized name, picked from the common string group by the
     // current SourceType. Swapping which Property is being read when the source

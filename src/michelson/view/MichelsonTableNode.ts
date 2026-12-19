@@ -69,7 +69,7 @@ export class MichelsonTableNode extends Node {
     super();
 
     const strings = StringManager.getInstance();
-    const common = strings.getCommon();
+    const common = strings.getCommonStrings();
     const michelson = strings.getMichelsonStrings();
 
     const beamColor = sourceColorProperty(model.lightSource.groupsProperty);

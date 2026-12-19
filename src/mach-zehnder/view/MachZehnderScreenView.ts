@@ -64,7 +64,7 @@ export class MachZehnderScreenView extends ScreenView {
     super(options);
 
     const strings = StringManager.getInstance();
-    const common = strings.getCommon();
+    const common = strings.getCommonStrings();
     const machZehnder = strings.getMachZehnderStrings();
     const a11y = strings.getMachZehnderA11yStrings().controls;
 

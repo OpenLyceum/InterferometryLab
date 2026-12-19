@@ -31,8 +31,8 @@ const MILLIMETER_THRESHOLD_NM = 2 * NM_PER_MM;
  * @param decimals - digits after the decimal point in the chosen unit
  */
 export function lengthProperty(nanometersProperty: TReadOnlyProperty<number>, decimals = 1): TReadOnlyProperty<string> {
-  const units = StringManager.getInstance().getUnits();
-  const common = StringManager.getInstance().getCommon();
+  const units = StringManager.getInstance().getUnitStrings();
+  const common = StringManager.getInstance().getCommonStrings();
 
   return new DerivedProperty(
     [
@@ -81,8 +81,8 @@ export function unitProperty(
  * monochromatic source, or the finesse at a reflectance of 1.
  */
 export function plainProperty(valueProperty: TReadOnlyProperty<number>, decimals = 1): TReadOnlyProperty<string> {
-  const units = StringManager.getInstance().getUnits();
-  const common = StringManager.getInstance().getCommon();
+  const units = StringManager.getInstance().getUnitStrings();
+  const common = StringManager.getInstance().getCommonStrings();
 
   return new DerivedProperty(
     [valueProperty, units.plainStringProperty, common.unlimitedStringProperty],
@@ -95,7 +95,7 @@ export function plainProperty(valueProperty: TReadOnlyProperty<number>, decimals
  * Formats a fraction (0–1) as a percentage.
  */
 export function percentProperty(fractionProperty: TReadOnlyProperty<number>, decimals = 0): TReadOnlyProperty<string> {
-  const units = StringManager.getInstance().getUnits();
+  const units = StringManager.getInstance().getUnitStrings();
   return new DerivedProperty([fractionProperty, units.percentStringProperty], (fraction, pattern) =>
     StringUtils.fillIn(pattern, { value: toFixed(100 * fraction, decimals) }),
   );
@@ -118,7 +118,7 @@ export function wavesProperty(
   wavelengthProperty: TReadOnlyProperty<number>,
   decimals = 1,
 ): TReadOnlyProperty<string> {
-  const units = StringManager.getInstance().getUnits();
+  const units = StringManager.getInstance().getUnitStrings();
 
   return new DerivedProperty(
     [nanometersProperty, wavelengthProperty, units.wavesStringProperty],
@@ -139,7 +139,7 @@ export function pathDeltaProperty(
   nanometersProperty: TReadOnlyProperty<number>,
   decimals = 1,
 ): TReadOnlyProperty<string> {
-  const units = StringManager.getInstance().getUnits();
+  const units = StringManager.getInstance().getUnitStrings();
   const length = lengthProperty(nanometersProperty, decimals);
 
   return new DerivedProperty([length, units.pathDeltaStringProperty], (value, pattern) =>
@@ -151,7 +151,7 @@ export function pathDeltaProperty(
  * Formats an integer count with no unit.
  */
 export function countProperty(valueProperty: TReadOnlyProperty<number>): TReadOnlyProperty<string> {
-  const units = StringManager.getInstance().getUnits();
+  const units = StringManager.getInstance().getUnitStrings();
   return new DerivedProperty([valueProperty, units.plainStringProperty], (value, pattern) =>
     StringUtils.fillIn(pattern, { value: roundSymmetric(value).toString() }),
   );

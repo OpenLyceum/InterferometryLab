@@ -127,7 +127,7 @@ export class IntensityProfileNode extends VBox {
    */
   public constructor(traces: readonly [IntensityTrace, ...IntensityTrace[]], options: IntensityProfileNodeOptions) {
     const strings = StringManager.getInstance();
-    const common = strings.getCommon();
+    const common = strings.getCommonStrings();
 
     const chartTransform = new ChartTransform({
       viewWidth: options.width,
@@ -302,7 +302,7 @@ function describeProfile(
   suffix?: TReadOnlyProperty<string>,
 ): TReadOnlyProperty<string> {
   const a11y = StringManager.getInstance().getCommonA11yStrings();
-  const units = StringManager.getInstance().getUnits();
+  const units = StringManager.getInstance().getUnitStrings();
 
   return new DerivedProperty(
     [

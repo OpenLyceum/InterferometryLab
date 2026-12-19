@@ -91,7 +91,7 @@ export class CoherenceEnvelopeNode extends VBox {
 
   public constructor(model: MichelsonModel, options: CoherenceEnvelopeNodeOptions) {
     const strings = StringManager.getInstance();
-    const common = strings.getCommon();
+    const common = strings.getCommonStrings();
     const michelson = strings.getMichelsonStrings();
 
     const chartTransform = new ChartTransform({

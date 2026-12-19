@@ -55,7 +55,7 @@ export class FabryPerotTableNode extends Node {
     super();
 
     const strings = StringManager.getInstance();
-    const common = strings.getCommon();
+    const common = strings.getCommonStrings();
     const fabryPerot = strings.getFabryPerotStrings();
 
     const beamColor = sourceColorProperty(model.linesProperty);

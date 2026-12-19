@@ -23,7 +23,7 @@ export class MachZehnderArmsPanel extends TitledPanel {
   public constructor(model: MachZehnderModel, contentWidth: number) {
     const strings = StringManager.getInstance();
     const machZehnder = strings.getMachZehnderStrings();
-    const units = strings.getUnits();
+    const units = strings.getUnitStrings();
     const a11y = strings.getMachZehnderA11yStrings().controls;
 
     const imbalanceControl = new InterferometryLabNumberControl(
