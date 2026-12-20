@@ -1,8 +1,50 @@
 # Interferometry Lab — Implementation Notes
 
-Architecture and the decisions behind it. The physics is in [model.md](model.md).
+Architecture and the decisions behind it, for maintainers. The physics is in [model.md](model.md).
 
-## The central abstraction: FringeSpec
+## Architecture
+
+Three screens (`src/michelson/`, `src/mach-zehnder/`, `src/fabry-perot/`), each a model plus a
+view, share one light-source model, one physics layer and one renderer under `src/common/`. Every
+screen model is a set of Properties whose derived output is a `FringeSpec`; the view draws the
+optical table, the detector (`FringePatternNode`) and the analysis chart from it. Everything in
+the model is in nanometres; controls that read µm or mm convert with `UnitConversionProperty`.
+
+### Source layout
+
+```
+src/
+  InterferometryLabColors.ts       ProfileColorProperty entries
+  InterferometryLabConstants.ts    every named magnitude, in SI or nm
+  InterferometryLabNamespace.ts    namespace registration
+  preferences/                     ?showOpticalPath query parameter + Preferences dialog
+  common/
+    TimeModel.ts                   template-owned play/pause clock
+    model/
+      FringeSpec.ts                the model → renderer contract
+      fringeIntensity.ts           pure per-point interference maths
+      spectrum.ts                  coherence, line splitting, visibility
+      refractiveIndex.ts           gases, N-BK7 Sellmeier, tilted plates
+      LightSourceModel.ts          source selection → spectrum
+      SourceType.ts
+    view/
+      FringePatternNode.ts         the renderer
+      IntensityProfileNode.ts      intensity across a cut through the detector
+      DetectorScreenNode.ts        bezelled detector + overlay layer
+      OpticalTableNode.ts          breadboard background
+      BeamPathNode.ts              a beam: bright core in a soft halo
+      opticNodes.ts                mirror / splitter / cell / lens factories
+      spectralColor.ts             CIE XYZ colour pipeline
+      sourceColor.ts               spectrum → beam colour
+      LightSourcePanel.ts          shared source controls
+      InterferometryLabKeyboardHelpContent.ts
+      InterferometryLabNumberControl.ts, ReadoutBlock.ts, TitledPanel.ts,
+      controlFactory.ts, formatters.ts
+  michelson/ | mach-zehnder/ | fabry-perot/
+      model/  view/                one folder per screen
+```
+
+### The central abstraction: FringeSpec
 
 Three quite different instruments share one renderer. They do it through
 [`src/common/model/FringeSpec.ts`](../src/common/model/FringeSpec.ts), which is the contract
@@ -36,7 +78,9 @@ number of wavelengths to red light than to blue, so a single global path differe
 describe the instrument. Each group gets its own offset and the renderer adds it before working
 out either the phase or the coherence envelope.
 
-## Rendering on the CPU, not in a shader
+## Key design decisions
+
+### Rendering on the CPU, not in a shader
 
 A per-pixel intensity formula is a natural fit for a fragment shader, and this one would suit
 one well. It is not used. Measured on a 2020-era laptop, at a 240 × 240 sample grid:
@@ -72,7 +116,7 @@ so callers cannot override the detector bounds.
 **Repaint policy.** The pattern is repainted when its `FringeSpec` changes, not on a clock. A
 static scene costs nothing.
 
-## The charts share the renderer's physics, not a copy of it
+### The charts share the renderer's physics, not a copy of it
 
 Three screens now carry a quantitative second view alongside the detector image:
 `IntensityProfileNode` (Michelson and Mach-Zehnder), `CoherenceEnvelopeNode` (Michelson) and the
@@ -85,7 +129,7 @@ None of them re-implements any physics. The intensity trace calls `intensityProf
 uses per pixel; the visibility curve calls `spectrumVisibility()` from `spectrum.ts`, the same
 function behind the Michelson's visibility readout. Sampling the physics from the model layer
 rather than the view is what lets `tests/fringeIntensity.test.ts` assert that the two Mach-Zehnder
-ports' profiles sum to a constant — the claim `doc/model.md` §6 makes and the dashed total on that
+ports' profiles sum to a constant — the claim the Mach-Zehnder section of `doc/model.md` makes and the dashed total on that
 chart draws.
 
 The Michelson's visibility readout and coherence curve use the `FringeSpec` groups, including
@@ -115,19 +159,7 @@ teardown, then disposes its description Property afterward once `super.dispose()
 the accessible paragraph. The transmission plot also disposes the Property behind its resolution
 label, and its regression checks that model changes after disposal cannot redraw the old chart.
 
-## Time controls
-
-Template-owned `src/common/TimeModel.ts` (options API) is composed into the two models that evolve
-on their own: `MachZehnderModel` (`new TimeModel({ initiallyPlaying: true })`, so photons flow
-immediately) and `FabryPerotModel` (starting paused). Each also exposes `stepOnce()`, which
-advances one frame's worth regardless of the clock — a handful of photons, or a three-hundredth of
-a cavity sweep. `createTimeControl()` in `controlFactory.ts` binds both to a `TimeControlNode`.
-
-The Fabry-Pérot's "Scan the spacing" checkbox was replaced by that control rather than joined to
-it: `scanningProperty` and `timer.isPlayingProperty` would have been two ways to stop the same
-sweep.
-
-## Colour is computed in linear light through CIE XYZ
+### Colour is computed in linear light through CIE XYZ
 
 `src/common/view/spectralColor.ts` converts wavelengths to colour and adds them the way light
 adds. This is not the obvious approach — looking up an sRGB value per wavelength is — and it is
@@ -152,56 +184,22 @@ One further correction: sRGB's white point is D65, not the flat spectrum a broad
 modelled as, so each channel is divided by the linear sRGB of an equal-energy spectrum. That is
 an ordinary white balance, and it is why the broadband source renders white rather than straw.
 
-## Source code layout
+This is why `spectralColor.ts` replaces scenery-phet's `VisibleColor` for anything that gets
+summed. `VisibleColor` is still fine for single-wavelength UI chrome; it is simply not additive.
 
-```
-src/
-  InterferometryLabColors.ts       ProfileColorProperty entries
-  InterferometryLabConstants.ts    every named magnitude, in SI or nm
-  InterferometryLabNamespace.ts    namespace registration
-  preferences/                     ?showOpticalPath query param + Preferences dialog
-  common/
-    TimeModel.ts                   template-owned play/pause clock
-    model/
-      FringeSpec.ts                the model → renderer contract
-      fringeIntensity.ts           pure per-point interference maths
-      spectrum.ts                  coherence, line splitting, visibility
-      refractiveIndex.ts           gases, N-BK7 Sellmeier, tilted plates
-      LightSourceModel.ts          source selection → spectrum
-      SourceType.ts
-    view/
-      FringePatternNode.ts         the renderer
-      IntensityProfileNode.ts      intensity across a cut through the detector
-      DetectorScreenNode.ts        bezelled detector + overlay layer
-      OpticalTableNode.ts          breadboard background
-      BeamPathNode.ts              a beam: bright core in a soft halo
-      opticNodes.ts                mirror / splitter / cell / lens factories
-      spectralColor.ts             CIE XYZ colour pipeline
-      sourceColor.ts               spectrum → beam colour
-      LightSourcePanel.ts          shared source controls
-      InterferometryLabKeyboardHelpContent.ts
-      InterferometryLabNumberControl.ts, ReadoutBlock.ts, TitledPanel.ts,
-      controlFactory.ts, formatters.ts
-  michelson/ | mach-zehnder/ | fabry-perot/
-      model/  view/                one folder per screen
-```
+### Time controls
 
-## Keyboard steps are a per-control decision
+Template-owned `src/common/TimeModel.ts` (options API) is composed into the two models that evolve
+on their own: `MachZehnderModel` (`new TimeModel({ initiallyPlaying: true })`, so photons flow
+immediately) and `FabryPerotModel` (starting paused). Each also exposes `stepOnce()`, which
+advances one frame's worth regardless of the clock — a handful of photons, or a three-hundredth of
+a cavity sweep. `createTimeControl()` in `controlFactory.ts` binds both to a `TimeControlNode`.
 
-`InterferometryLabNumberControl` requires an accessible name and makes the keyboard steps
-explicit rather than defaulted. The reason is the range problem: the same coarse slider that
-travels ±200 µm also needs nudging by tens of nanometres, because that is the scale on which the
-output changes. Every control sets its own arrow, shift-arrow and page steps, and several of them
-are only usable from the keyboard at their finest step. That is also why all three screens'
-keyboard help (`InterferometryLabKeyboardHelpContent`) leads with `SliderControlsKeyboardHelpSection`.
-Mach-Zehnder and Fabry-Pérot pass `{ includeTimeControls: true }` so the dialog also includes
-`TimeControlsKeyboardHelpSection` for the `TimeControlNode`'s global `Alt+K` play/pause toggle;
-Michelson has no clock.
+The Fabry-Pérot's "Scan the spacing" checkbox was replaced by that control rather than joined to
+it: `scanningProperty` and `timer.isPlayingProperty` would have been two ways to stop the same
+sweep.
 
-The Michelson's coarse stage and the Fabry-Pérot's spacing both drive a `UnitConversionProperty`
-so the control reads micrometres while the model keeps nanometres.
-
-## Single-photon sampling
+### Single-photon sampling
 
 `MachZehnderModel.step` draws photons from the joint distribution of the two ports. It never
 assigns a photon to a path — a photon with a definite route could not produce fringes.
@@ -211,13 +209,34 @@ rather than rejection-based: the position is uniform over the aperture, and the 
 the probability of port A. Every emitted photon is detected, which is asserted in the tests.
 
 Marks are drawn to a canvas as 2 px squares rather than as scenery nodes or arcs: there can be
-several thousand of them, they are never interactive, and at that size the path overhead of
+up to 6000 of them (`MAX_PHOTON_MARKS`), they are never interactive, and at that size the path overhead of
 `arc()` dominates the cost.
 
-## Tests
+## Accessibility
 
-Requires Node >= 26 (`engines.node` / `devEngines.runtime`). Vitest unit and leak tests run under
-`happy-dom` with the template's `tests/setup.ts` (`npm test`):
+Each screen has a live `ScreenSummaryContent` whose current-details paragraph names the *kind* of
+pattern on the detector (rings, bars, one flat fringe or none), derived from visibility,
+`opdSpread()` and tilt; that is what a sighted user reads at a glance.
+
+### Keyboard steps are a per-control decision
+
+`InterferometryLabNumberControl` requires an accessible name and makes the keyboard steps
+explicit rather than defaulted. The reason is the range problem: the same coarse slider that
+travels ±200 µm also needs nudging by tens of nanometres, because that is the scale on which the
+output changes. Every control sets its own arrow, shift-arrow and page steps, and several of them
+are only usable from the keyboard at their finest step. That is also why all three screens'
+keyboard help (`InterferometryLabKeyboardHelpContent`) leads with `SliderControlsKeyboardHelpSection`.
+Mach-Zehnder and Fabry-Pérot pass `{ includeTimeControls: true }` (Mach-Zehnder also
+`includeComboBox` for its beam-mode combo box) so the dialog also includes
+`TimeControlsKeyboardHelpSection` for the `TimeControlNode`'s global `Alt+K` play/pause toggle;
+Michelson has no clock.
+
+The Michelson's coarse stage and the Fabry-Pérot's spacing both drive a `UnitConversionProperty`
+so the control reads micrometres while the model keeps nanometres.
+
+## Testing
+
+`npm test` (Vitest, happy-dom):
 
 | File | Covers |
 |---|---|
@@ -234,18 +253,9 @@ constant fails rather than being locked in.
 
 Additional suites:
 
-- **Architecture & Biome plugins:** `tests/architecture.node-test.ts` and
-  `tests/biome-plugins.node-test.ts` (`npm run test:architecture`), plus `npm run check:architecture`
-  and `npm run check:unused`.
-- **Browser:** `tests/browser/fringe-rendering.spec.ts` (`npm run test:browser`).
+- **Browser:** `tests/browser/fringe-rendering.spec.ts` (`npm run test:browser`) checks that
+  detector pixels respect the node's translation, scale, clipping and opacity, which happy-dom
+  cannot render.
 - **Fuzz & soak:** `tests/fuzz/fuzz.spec.ts` (`npm run test:fuzz`) and headless/browser memory
   soaks in `tests/soak/headless.soak.ts` and `tests/soak/browser.spec.ts` (`npm run test:soak`).
 
-## Documented deviations
-
-- **`src/common/view/spectralColor.ts`** replaces scenery-phet's `VisibleColor` for anything that
-  gets summed, for the reasons above. `VisibleColor` is still fine for single-wavelength UI
-  chrome; it is simply not additive.
-- **Constants** live in one root `src/InterferometryLabConstants.ts`, per the fleet default.
-- **`tests/fuzz/`**, **`tests/soak/`**, `tests/helpers/memoryLeak.ts`, and `playwright.config.ts`
-  are template-owned.

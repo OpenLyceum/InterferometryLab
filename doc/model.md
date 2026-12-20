@@ -1,9 +1,26 @@
 # Interferometry Lab — Model
 
-The physics behind the three screens. Implementation choices and code structure are in
-[implementation-notes.md](implementation-notes.md).
+The physics behind the three screens, for educators. Implementation choices and code structure
+are in [implementation-notes.md](implementation-notes.md).
 
-## 1. What the whole simulation computes
+## Overview
+
+Three screens, three classic two-beam and multi-beam interferometers:
+
+- **Michelson** — a movable mirror (coarse ±0.2 mm and fine ±2 µm stages), mirror tilt, a
+  compensator plate (on by default) and an optional 50 mm gas cell whose pressure runs from vacuum
+  to two atmospheres. Students count fringes, find the white-light fringe, measure a coherence
+  length, watch sodium fringes beat, and measure the refractive index of air.
+- **Mach-Zehnder** — a path imbalance (±3 µm), mirror tilt, an optional glass sample (thickness,
+  index, tilt), both output ports, a single-photon mode and a which-path marker. Students see that
+  the two ports are complementary and that the pattern builds up photon by photon.
+- **Fabry-Pérot** — mirror reflectance, absorptance, cavity spacing, a scan and an optional twin
+  line. Students relate finesse, free spectral range and resolving power and resolve two close
+  lines.
+
+The sections below describe the physics that all three share and then each screen in turn.
+
+## Optical path difference
 
 Every screen reduces to one quantity: the **optical path difference** (OPD) between two or
 more routes that light can take to the same point on a detector. Everything visible follows
@@ -32,7 +49,7 @@ magnitude — a metre-scale table setting a nanometre-scale phase — and nanome
 unit in which every quantity here (wavelength, path difference, mirror travel, cavity spacing)
 is a comfortable number. Readouts convert at the view boundary.
 
-## 2. Coherence: why fringes stop
+## Coherence: why fringes stop
 
 A perfectly monochromatic wave interferes with a delayed copy of itself at any delay. Real
 sources carry a spread of wavelengths, and each wavelength accumulates a different phase over
@@ -53,7 +70,7 @@ This falls to 1/e at Δ ≈ 0.53 λ₀²/Δλ and to about 3 % at Δ = λ₀²/�
 |---|---|---|
 | Helium-neon laser | 0.002 nm | ≈ 200 mm |
 | Sodium lamp (one D line) | 0.005 nm | ≈ 69 mm |
-| Filtered lamp | 0.5–60 nm | 5 µm – 0.7 mm |
+| Filtered lamp (400–700 nm, default 550 nm × 10 nm) | 0.5–60 nm | 5 µm – 0.7 mm |
 | White light | 300 nm | ≈ 1 µm |
 
 **Doublets behave differently.** Two narrow lines separated by δλ do not decay; they beat. Their
@@ -63,7 +80,8 @@ measuring the period, is how the doublet spacing is determined.
 
 **How the model represents a spectrum.** A source is a list of Gaussian *groups*, each with a
 centre, a width and a share of the power. Lasers are one narrow group; sodium is two; white
-light is fifteen adjacent groups tiling the visible band. The renderer evaluates one pattern per
+light is fifteen adjacent groups tiling 390–710 nm; the filtered lamp uses one group up to 5 nm
+of bandwidth and one group per 5 nm beyond that, at most fifteen. The renderer evaluates one pattern per
 group and adds them.
 
 Giving each group a width, rather than treating it as a bare monochromatic line, is what makes
@@ -71,7 +89,7 @@ broadband sources behave. A finite set of monochromatic lines is periodic in Δ,
 would revive spuriously at large path difference. Groups with the right width each damp on their
 own, so the envelope decays once and stays decayed.
 
-## 3. Where the path difference varies across a detector
+## Where the path difference varies across a detector
 
 The pattern is a *map*, so the model describes how Δ varies over the detector face. Positions
 are given as `(u, v)`, each running −1 to +1 with the optical axis at the centre:
@@ -96,7 +114,7 @@ of pattern:
 about one wavelength of spread the whole field sits on a single fringe and shows one flat tone —
 the normal state of a well-aligned interferometer at zero path difference, and a common surprise.
 
-## 4. Media
+## Media
 
 **Gases** follow the Gladstone-Dale relation: refractivity is proportional to number density.
 
@@ -104,9 +122,9 @@ the normal state of a well-aligned interferometer at zero path difference, and a
 n − 1 = (n_STP − 1) · (P/P_STP) · (T_STP/T)
 ```
 
-Dry air is `n_STP = 1.000293`. A cell of length L in one Michelson arm is crossed **twice**, so
-it contributes `2L(n − 1)` — about 29 µm, or 46 fringes of red light, for a 50 mm cell at one
-atmosphere. Counting those fringes while the cell is evacuated measures `n − 1 = Nλ/2L`.
+Dry air is `n_STP = 1.000293`; the Michelson gas cell is held at room temperature (293.15 K). A
+cell of length L in one Michelson arm is crossed **twice**, so it contributes `2L(n − 1)` — about
+27 µm, or 43 fringes of He-Ne light, for the 50 mm cell at one atmosphere and 20 °C. Counting those fringes while the cell is evacuated measures `n − 1 = Nλ/2L`.
 
 **Glass** uses the three-term Sellmeier equation for N-BK7 (λ in µm):
 
@@ -126,7 +144,7 @@ uncompensated Michelson.
 
 which is `t(n − 1)` at normal incidence and grows as the plate turns.
 
-## 5. Screen 1 — Michelson
+## Michelson screen
 
 A beam splitter, a movable mirror M₁, a fixed mirror M₂, a detector.
 
@@ -140,7 +158,9 @@ Total on-axis path difference:
 Δ = 2x + 2L(n_gas − 1)
 ```
 
-Both routes carry half the power, so `I = 1 + V cos δ` between 0 and 2.
+Both routes carry half the power, so `I = 1 + V cos δ` between 0 and 2. The mirror starts 20 µm
+from balance (40 µm of path difference), and the fringe count is measured from that reference, never
+accumulated, so it cannot drift.
 
 **The compensator plate.** One arm crosses the beam splitter's glass substrate twice more than
 the other. The achromatic part of that extra glass is absorbed into where the mirror's zero
@@ -157,7 +177,7 @@ which is zero for any single-line source — so lasers are unaffected, exactly a
 and tens of micrometres across the visible band, which is far beyond white light's micrometre of
 coherence.
 
-## 6. Screen 2 — Mach-Zehnder
+## Mach-Zehnder screen
 
 Two beam splitters, two mirrors, two separated paths, and **two output ports**.
 
@@ -186,7 +206,7 @@ anything, or change the geometry; it only makes the route a matter of record. An
 pattern is a statement that the routes were not distinguishable, so making them distinguishable
 removes it, and both detectors go flat at 50/50.
 
-## 7. Screen 3 — Fabry-Pérot
+## Fabry-Pérot screen
 
 Two partly reflecting mirrors facing each other.
 
@@ -216,21 +236,34 @@ resolving power for free — except in light. With absorbing coatings the transm
 `T = 1 − R − A` and the peak transmission is `(T/(1 − R))²`, so a high-finesse etalon made from
 lossy mirrors is beautifully sharp and almost too dim to use.
 
-The model treats the cavity as illuminated by narrow lines, which is the regime an etalon is used
+Defaults: λ = 589 nm, R = 0.85, no absorption, and a spacing of about 100 µm (order 340 at
+589 nm, 10–200 µm range) chosen so the centre starts on a bright resonance. The scan sweeps the
+spacing by ±1.5 wavelengths every 6 s. The twin-line option splits the source into two equal
+lines separated by 0–200 pm (default 60 pm).
+
+The model treats the cavity as illuminated by narrow lines (0.0005 nm wide), which is the regime an etalon is used
 in, so the ideal (fully coherent) Airy function applies and the source's own linewidth is
 negligible against the instrument's response.
 
-## 8. Deliberate simplifications
+## Simplifications and assumptions
 
 - **The detector coordinate does double duty.** It is treated as a ray angle for the `cos θ`
   term and as a transverse position on the mirror for the wedge term. A real instrument images
   one plane or the other; carrying both at once is the standard textbook simplification, and it
   is what lets a single control sweep continuously from rings to bars.
-- **Mirror motion is drawn far out of scale.** The movable mirror's whole travel is a fifth of a
-  millimetre against a table drawn half a metre wide. Shown truthfully it would show nothing, so
-  the drawn displacement is exaggerated by a large constant factor. Every *number* is exact.
+- **Mirror motion is drawn far out of scale.** The movable mirror travels at most ±0.2 mm, far
+  less than a pixel on a table drawn at bench scale. Shown truthfully it would show nothing, so the
+  drawn displacement is exaggerated by a large constant factor. Every *number* is exact.
 - **Beam splitters are ideal 50/50** apart from the substrate dispersion described above.
-- **The Fabry-Pérot ignores the source's finite coherence**, for the reason in §7.
+- **The Fabry-Pérot ignores the source's finite coherence**, for the reason given under the Fabry-Pérot screen.
 - **The sodium D lines are given equal weight.** D₂ is genuinely the stronger of the pair, but
   the textbook measurement depends on the fringes vanishing *completely* at the visibility nulls,
   which only happens when the two contribute equally.
+
+## References
+
+- E. Hecht, *Optics*, 5th ed., ch. 9 (interference, Michelson, Mach-Zehnder, Fabry-Pérot) and
+  ch. 12 (coherence).
+- Schott optical glass data sheet for N-BK7 — Sellmeier coefficients; the tests check the index at
+  587.6 nm and 632.8 nm and the Abbe number against it.
+- Sodium D wavelengths 588.995 nm and 589.592 nm (NIST Atomic Spectra Database).
