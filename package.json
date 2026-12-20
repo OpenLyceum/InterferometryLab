@@ -82,5 +82,8 @@
   },
   "allowScripts": {
     "@swc/core@1.16.30": true
+  },
+  "openlyceum": {
+    "template": "e966ed518274bb7f224733d842d4fbf28e5d46ed"
   }
 }
