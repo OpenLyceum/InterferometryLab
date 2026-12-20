@@ -61,7 +61,8 @@ onReadyToLaunch(() => {
       visualOptions: {
         // Adds a "Projector Mode" toggle in Preferences → Visual
         supportsProjectorMode: true,
-        // Enables keyboard-navigation highlight outlines
+        // Adds the Preferences → Visual toggle for mouse/touch hover highlights.
+        // Keyboard focus highlights are always on. See Baton ACCESSIBILITY.md → Feature flags.
         supportsInteractiveHighlights: true,
       },
       simulationOptions: {
