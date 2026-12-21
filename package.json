@@ -58,7 +58,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@playwright/test": "^1.66.1",
-    "@swc/core": "^1.16.31",
+    "@swc/core": "^1.16.32",
     "@types/node": "^26.6.12",
     "dependency-cruiser": "^18.9.1",
     "happy-dom": "^21.0.4",
@@ -66,7 +66,7 @@
     "png-to-ico": "^3.0.2",
     "sharp": "^0.35.6",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   },
@@ -81,9 +81,9 @@
     }
   },
   "allowScripts": {
-    "@swc/core@1.16.30": true
+    "@swc/core": false
   },
   "openlyceum": {
-    "template": "ce14c3e8e3cdfd4f8038a82e3356a236a37d01bc"
+    "template": "e07ebe3c436d2fe7e40f6203db3113147115da84"
   }
 }
