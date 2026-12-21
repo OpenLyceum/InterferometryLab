@@ -335,9 +335,9 @@ export default defineConfig(({ mode }) => {
       headers: securityHeaders,
     },
     plugins: single
-      ? [simMetadataHtml(packageJson.description, simConfig.themeColor), inlineSingleFile()]
+      ? [simMetadataHtml(packageJson.description, simConfig), inlineSingleFile()]
       : [
-          simMetadataHtml(packageJson.description, simConfig.themeColor),
+          simMetadataHtml(packageJson.description, simConfig),
           cspMetaTag(),
           VitePWA(pwaOptions(simConfig, packageJson)),
         ],

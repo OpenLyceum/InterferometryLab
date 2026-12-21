@@ -12,16 +12,16 @@
     <meta name="theme-color" content="%SIM_THEME_COLOR%" />
     <meta name="phet-sim-level" content="production" />
 
-    <!-- Description metas are filled from package.json "description" by vite.config.ts. -->
+    <!-- vite.config.ts fills %SIM_*% and the body background: description from package.json, the rest from sim.config.json. -->
     <meta name="description" content="%SIM_DESCRIPTION%" />
 
     <!-- Open Graph (LMS / social share previews). Update og:url after deploy. -->
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Interferometry Lab" />
+    <meta property="og:title" content="%SIM_TITLE%" />
     <meta property="og:description" content="%SIM_DESCRIPTION%" />
     <meta property="og:image" content="./icons/icon-512.png" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Interferometry Lab" />
+    <meta name="twitter:title" content="%SIM_TITLE%" />
     <meta name="twitter:description" content="%SIM_DESCRIPTION%" />
     <meta name="twitter:image" content="./icons/icon-512.png" />
 
@@ -29,7 +29,7 @@
     <link rel="icon" href="./favicon.ico" sizes="any" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <title>Interferometry Lab</title>
+    <title>%SIM_TITLE%</title>
   </head>
   <body style="background-color: black">
     <script type="module" src="./src/main.ts"></script>

@@ -15,19 +15,34 @@ type WorkboxOptions = NonNullable<VitePWAOptions["workbox"]>;
 /** Workbox precache ceiling — SceneryStack bundles exceed the default 2 MB limit. */
 const WORKBOX_MAX_FILE_BYTES = 12 * 1024 * 1024;
 
+type HtmlMetadata = Pick<PwaConfig, "title" | "themeColor" | "backgroundColor">;
+
+/** Escape text for an HTML attribute or element body. */
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
 /**
- * Supply the HTML description and theme color from the same sources as the manifest. Runs before Vite's own
- * `%ENV%` replacement (order: "pre").
+ * Supply the HTML title, description, theme color and page background from the same sources as the manifest
+ * (`sim.config.json` and package.json), so index.html stays template-owned. Runs before Vite's own `%ENV%`
+ * replacement (order: "pre").
  */
-export function simMetadataHtml(description: string, themeColor: string): Plugin {
-  const escaped = description.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+export function simMetadataHtml(description: string, { title, themeColor, backgroundColor }: HtmlMetadata): Plugin {
+  const escapedDescription = escapeHtml(description);
+  const escapedTitle = escapeHtml(title);
   return {
     name: "sim-metadata-html",
     transformIndexHtml: {
       order: "pre",
       handler: (html: string): string =>
         html
-          .replaceAll("%SIM_DESCRIPTION%", escaped)
+          .replaceAll("%SIM_DESCRIPTION%", escapedDescription)
+          .replaceAll("%SIM_TITLE%", escapedTitle)
+          // The literal in index.html is a stand-in (a placeholder there would not parse as CSS).
+          .replace(
+            /(<body\s+style="background-color:\s*)[^";]+(?=")/i,
+            (_match, prefix: string) => prefix + backgroundColor,
+          )
           // Replace legacy literals too, so an older index.html works during template sync.
           .replace(
             /(<meta\s+name="theme-color"\s+content=")(?:%SIM_THEME_COLOR%|#[0-9a-f]{6})(?=")/i,
