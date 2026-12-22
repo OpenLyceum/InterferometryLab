@@ -1,7 +1,7 @@
 #!/bin/bash
 # SessionStart hook for Claude Code cloud sessions.
-# package.json requires Node >=26 (engines + devEngines, onFail: error), but the
-# cloud image defaults to Node 22, where every npm script and the git hooks fail.
+# package.json requires Node >=26 (engines + devEngines, onFail: warn), but the
+# cloud image defaults to Node 22, which the fleet does not test or support.
 # This installs the Node version in .nvmrc, puts it first on the session PATH,
 # and installs dependencies (whose `prepare` script enables .githooks).
 set -euo pipefail

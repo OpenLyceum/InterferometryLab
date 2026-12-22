@@ -77,13 +77,13 @@
     "runtime": {
       "name": "node",
       "version": ">=26",
-      "onFail": "error"
+      "onFail": "warn"
     }
   },
   "allowScripts": {
     "@swc/core": false
   },
   "openlyceum": {
-    "template": "aa1d1513962c0839d4f71bbed576d9cebe90caee"
+    "template": "fb4eafda556782eba5fbd03067cd1736c4897ad3"
   }
 }
