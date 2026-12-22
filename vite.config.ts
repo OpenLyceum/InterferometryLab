@@ -2,7 +2,7 @@ import type { Plugin, Rolldown } from "vite";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import packageJson from "./package.json" with { type: "json" };
-import { pwaOptions, simMetadataHtml } from "./scripts/pwa-config.js";
+import { pwaOptions, simMetadataHtml, THIRD_PARTY_LICENSES } from "./scripts/pwa-config.js";
 import simConfigJson from "./sim.config.json" with { type: "json" };
 
 /**
@@ -238,9 +238,23 @@ function cspMetaTag(): Plugin {
 }
 
 /**
+ * Embed the license list in `html` as an inert text block before `</body>`: the single file is
+ * passed around on its own, so the notices have to travel inside it.
+ */
+function embedLicenses(html: string, licenses: string): string {
+  // Only these two sequences can end or nest a script element; the rest stays readable as is.
+  const text = licenses.replace(/<(?=\/script|!--)/gi, "&lt;");
+  const end = html.lastIndexOf("</body>");
+  if (end === -1) {
+    throw new Error("inline-single-file: index.html has no </body> to put the licenses before");
+  }
+  return `${html.slice(0, end)}<script type="text/plain" id="third-party-licenses">\n${text}</script>\n  ${html.slice(end)}`;
+}
+
+/**
  * Dependency-free single-file plugin. After the bundle is generated, splice every
  * JS chunk and CSS asset that `index.html` references directly into the HTML as
- * inline tags, drop those now-orphaned files, and strip external icon links so the
+ * inline tags, embed the license list, drop those now-orphaned files, and strip external icon links so the
  * result has no outbound references — `dist/index.html` is the entire build.
  *
  * Safe because the production bundle is self-contained: no web workers, no .wasm,
@@ -250,29 +264,40 @@ function inlineSingleFile(): Plugin {
   return {
     name: "inline-single-file",
     enforce: "post",
-    generateBundle(_options: Rolldown.NormalizedOutputOptions, bundle: Rolldown.OutputBundle): void {
-      for (const htmlName of Object.keys(bundle)) {
-        const htmlAsset = bundle[htmlName];
-        if (!htmlName.endsWith(".html") || htmlAsset?.type !== "asset" || typeof htmlAsset.source !== "string") {
-          continue;
+    generateBundle: {
+      // After Vite's own license plugin, which emits the list during generateBundle.
+      order: "post",
+      handler(_options: Rolldown.NormalizedOutputOptions, bundle: Rolldown.OutputBundle): void {
+        const licenses = bundle[THIRD_PARTY_LICENSES];
+        if (licenses?.type !== "asset") {
+          throw new Error(`inline-single-file: build.license did not emit ${THIRD_PARTY_LICENSES}`);
         }
+        delete bundle[THIRD_PARTY_LICENSES];
 
-        let html = htmlAsset.source;
-        for (const fileName of Object.keys(bundle)) {
-          const item = bundle[fileName];
-          if (!item) {
+        for (const htmlName of Object.keys(bundle)) {
+          const htmlAsset = bundle[htmlName];
+          if (!htmlName.endsWith(".html") || htmlAsset?.type !== "asset" || typeof htmlAsset.source !== "string") {
             continue;
           }
-          const inlined = inlineAsset(html, fileName, item);
-          if (inlined !== null) {
-            html = inlined;
-            delete bundle[fileName];
-          }
-        }
 
-        // Drop external favicon/touch-icon links — public/ is not emitted in single mode.
-        htmlAsset.source = html.replace(/\s*<link[^>]*\brel="(?:icon|apple-touch-icon)"[^>]*>/g, "");
-      }
+          // Before the JS goes in, so the only `</body>` is the document's own.
+          let html = embedLicenses(htmlAsset.source, assetSourceToText(licenses.source));
+          for (const fileName of Object.keys(bundle)) {
+            const item = bundle[fileName];
+            if (!item) {
+              continue;
+            }
+            const inlined = inlineAsset(html, fileName, item);
+            if (inlined !== null) {
+              html = inlined;
+              delete bundle[fileName];
+            }
+          }
+
+          // Drop external favicon/touch-icon links — public/ is not emitted in single mode.
+          htmlAsset.source = html.replace(/\s*<link[^>]*\brel="(?:icon|apple-touch-icon)"[^>]*>/g, "");
+        }
+      },
     },
   };
 }
@@ -314,6 +339,9 @@ export default defineConfig(({ mode }) => {
       // SceneryStack bundles exceed Vite's default 500 kB chunk warning.
       chunkSizeWarningLimit: 5000,
       rolldownOptions: { onLog: onBundlerLog },
+      // Licenses of every bundled dependency, served next to the app; inlineSingleFile()
+      // moves the list into the HTML for single-file builds.
+      license: { fileName: THIRD_PARTY_LICENSES },
       ...(single && {
         // Inline every imported asset as a base64 data URI instead of emitting files.
         assetsInlineLimit: INLINE_LIMIT_BYTES,

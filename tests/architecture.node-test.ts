@@ -83,7 +83,7 @@ const forbidden: [string, Files][] = [
     },
   ],
   [
-    "no-model-to-view",
+    "no-model-to-view-transitive",
     { "src/lab/model/Model.ts": 'import "../view/View.js";', "src/lab/view/View.ts": "export const x = 1;" },
   ],
   [

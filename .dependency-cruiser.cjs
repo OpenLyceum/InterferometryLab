@@ -98,7 +98,8 @@ const config = {
     {
       name: "no-model-to-view-transitive",
       severity: "error",
-      comment: "Models must not reach view code through helpers or re-export barrels either.",
+      comment:
+        "Model code must not import view code, directly or through helpers and re-export barrels. Keep state/physics free of Scenery nodes and UI.",
       from: { path: "(^|/)model/" },
       to: { path: "(^|/)view/|(^|/)preferences/.*PreferencesNode\\.ts$", reachable: true },
     },
@@ -112,13 +113,6 @@ const config = {
         dependencyTypesNot: ["type-only"],
         viaOnly: { dependencyTypesNot: ["type-only"] },
       },
-    },
-    {
-      name: "no-model-to-view",
-      severity: "error",
-      comment: "Model code must not import view code. Keep state/physics free of Scenery nodes and UI.",
-      from: { path: "(^|/)model/" },
-      to: { path: "(^|/)view/" },
     },
     {
       name: "no-root-to-screen",

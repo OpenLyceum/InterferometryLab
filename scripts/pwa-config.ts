@@ -15,6 +15,13 @@ type WorkboxOptions = NonNullable<VitePWAOptions["workbox"]>;
 /** Workbox precache ceiling — SceneryStack bundles exceed the default 2 MB limit. */
 const WORKBOX_MAX_FILE_BYTES = 12 * 1024 * 1024;
 
+/**
+ * Bundled dependencies' licenses, written to dist/ by `build.license` in vite.config.ts and checked by
+ * Baton's check-pwa. `.txt`, not `.md`, so every browser displays it instead of offering a download.
+ * @public A sim with its own vite.config.ts may not import it.
+ */
+export const THIRD_PARTY_LICENSES = "third-party-licenses.txt";
+
 type HtmlMetadata = Pick<PwaConfig, "title" | "themeColor" | "backgroundColor">;
 
 /** Escape text for an HTML attribute or element body. */
@@ -121,9 +128,9 @@ export function pwaOptions(
       maximumFileSizeToCacheInBytes: WORKBOX_MAX_FILE_BYTES,
       globIgnores: ["screenshots/**", "**/*-single.html", ...extraIgnores],
       ...(runtimeCaching ? { runtimeCaching } : {}),
-      // Lets <Pages URL>/<Repo>-single.html (the build:single file Baton's deploy.yml adds
-      // after this build) reach returning visitors instead of the fallback index.html.
-      navigateFallbackDenylist: [/-single\.html$/],
+      // Lets the license list and <Pages URL>/<Repo>-single.html (the build:single file Baton's
+      // deploy.yml adds after this build) reach returning visitors instead of the fallback index.html.
+      navigateFallbackDenylist: [/-single\.html$/, new RegExp(`/${THIRD_PARTY_LICENSES.replaceAll(".", "\\.")}$`)],
       globPatterns: [
         `**/*.{${["js", "css", "html", "svg", "png", "woff2", ...simConfig.precacheExtensions].join(",")}}`,
       ],

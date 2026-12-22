@@ -1,3 +1,6 @@
+# Public-sim variant of config/dependabot-npm.yml (the template's .github/dependabot.yml): the same
+# weekly schedule, minus the packages the template owns. sync-dependabot.sh writes it and
+# check-template-drift.mjs expects it. Private sims take dependabot-npm-private.yml.
 version: 2
 updates:
   - package-ecosystem: "npm"
@@ -13,11 +16,39 @@ updates:
     commit-message:
       prefix: "chore"
       include: "scope"
-    # @types/node major versions track the Node.js runtime (see shared CI default).
-    # Bump SceneryStackTemplate and repos together when CI node-version changes.
+    # Template-owned packages: InterferometryLab's own Dependabot bumps them, and template-sync
+    # carries the approved versions to every sim. A bump in one sim would be drift. The update types
+    # keep this to version updates: a bare name would mute security updates too.
+    # scripts/check-template-pin.mjs fails when a template dependency is missing here.
     ignore:
+      - dependency-name: "@biomejs/biome"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "@playwright/test"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "@swc/core"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
       - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "dependency-cruiser"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "happy-dom"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "knip"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "png-to-ico"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "scenerystack"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "sharp"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "vite"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "vite-plugin-pwa"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "vitest"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
       # Forced in package.json overrides (see each repo's AGENTS.md → package.json overrides).
       # Dependabot PRs would fight the pin / reopen known-accepted risk.
       - dependency-name: "lodash"

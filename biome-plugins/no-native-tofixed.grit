@@ -1,6 +1,7 @@
 // Flags Number.prototype.toFixed (zero or one argument). The scenerystack/dot
 // helpers take two arguments — toFixed(value, digits), Utils.toFixed(value, digits),
 // StringUtils.toFixedLTR(value, digits) — so they never match.
+// `biome check --write --unsafe` rewrites the call; then import toFixed from scenerystack/dot.
 // Suppress a deliberate use with: // biome-ignore lint/plugin/no-native-tofixed: <reason>
 language js
 
@@ -10,5 +11,9 @@ or { `$value.toFixed()`, `$value.toFixed($digits)` } as $call where {
     span = $call,
     message = "Use toFixed(value, digits) from scenerystack/dot instead of Number.prototype.toFixed, which rounds inconsistently across browsers.",
     severity = "warn"
-  )
+  ),
+  or {
+    $call <: `$value.toFixed()` where { $call => `toFixed($value, 0)` },
+    $call => `toFixed($value, $digits)`
+  }
 }

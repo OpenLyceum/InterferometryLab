@@ -62,11 +62,21 @@
         "preset": "recommended"
       },
       "nursery": {
+        "noArrayDelete": "error",
+        "noCollectionBracketAccess": "error",
+        "noDuplicateExports": "error",
         "noFloatingPromises": "error",
         "noMisusedPromises": "error",
+        "noMutableExports": "error",
+        "noReturnInTest": "error",
+        "noTestGlobals": "error",
+        "noUselessBind": "error",
+        "noUselessDefaultAssignment": "error",
+        "noUselessSetConstruction": "error",
         "useAwaitThenable": "error",
         "useExplicitType": "warn",
-        "useExhaustiveSwitchCases": "warn"
+        "useExhaustiveSwitchCases": "warn",
+        "useSetMethods": "error"
       },
       "performance": {
         "noAccumulatingSpread": "warn",

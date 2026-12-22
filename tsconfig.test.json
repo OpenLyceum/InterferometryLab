@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
+    "lib": ["ES2026", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"]
   },
   "include": ["tests", "src/**/*.d.ts"]

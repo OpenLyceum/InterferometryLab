@@ -1,5 +1,6 @@
 // Flags Math.random(). Use dotRandom from scenerystack/dot so a run can be seeded
 // and replayed, which keeps physics and fuzz failures reproducible.
+// `biome check --write --unsafe` rewrites the call; then import dotRandom from scenerystack/dot.
 // Suppress a deliberate use with: // biome-ignore lint/plugin/no-math-random: <reason>
 language js
 
@@ -8,5 +9,6 @@ language js
     span = $call,
     message = "Use dotRandom.nextDouble() from scenerystack/dot instead of Math.random(), so runs can be seeded and replayed.",
     severity = "warn"
-  )
+  ),
+  $call => `dotRandom.nextDouble()`
 }

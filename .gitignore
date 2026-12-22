@@ -40,3 +40,6 @@ Thumbs.db
 
 # CI / local npm audit artifact (must not be linted)
 audit.json
+
+# Template-owned entries
+.vitest/
