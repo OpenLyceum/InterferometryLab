@@ -32,6 +32,7 @@ export class MachZehnderArmsPanel extends TitledPanel {
       PATH_IMBALANCE_RANGE_NM,
       {
         accessibleName: a11y.pathImbalanceStringProperty,
+        accessibleHelpText: a11y.pathImbalanceHelpTextStringProperty,
         valuePattern: units.nanometersStringProperty,
         decimals: 0,
         delta: 1,
@@ -50,12 +51,14 @@ export class MachZehnderArmsPanel extends TitledPanel {
       machZehnder.tiltHorizontalStringProperty,
       model.tiltHorizontalProperty,
       a11y.tiltHorizontalStringProperty,
+      a11y.tiltHelpTextStringProperty,
     );
 
     const tiltVerticalControl = createTiltControl(
       machZehnder.tiltVerticalStringProperty,
       model.tiltVerticalProperty,
       a11y.tiltVerticalStringProperty,
+      a11y.tiltHelpTextStringProperty,
     );
 
     super(machZehnder.armsStringProperty, [imbalanceControl, tiltHorizontalControl, tiltVerticalControl], {

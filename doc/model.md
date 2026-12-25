@@ -80,14 +80,17 @@ measuring the period, is how the doublet spacing is determined.
 
 **How the model represents a spectrum.** A source is a list of Gaussian *groups*, each with a
 centre, a width and a share of the power. Lasers are one narrow group; sodium is two; white
-light is fifteen adjacent groups tiling 390–710 nm; the filtered lamp uses one group up to 5 nm
-of bandwidth and one group per 5 nm beyond that, at most fifteen. The renderer evaluates one pattern per
-group and adds them.
+light is fifteen adjacent groups tiling 390–710 nm; the filtered lamp uses one group up to 3 nm
+of bandwidth and one group per 3 nm beyond that, at least six and at most fifteen. The renderer
+evaluates one pattern per group and adds them.
 
 Giving each group a width, rather than treating it as a bare monochromatic line, is what makes
 broadband sources behave. A finite set of monochromatic lines is periodic in Δ, so its fringes
 would revive spuriously at large path difference. Groups with the right width each damp on their
-own, so the envelope decays once and stays decayed.
+own, so the envelope decays once and stays decayed. The width a group carries also widens the sum, so
+the groups' weights follow a slightly narrower Gaussian than the line; variances add, and the two
+together reproduce the line's own envelope (to within about 0.01 in visibility for the filtered lamp
+at 550 nm). Fewer than six groups would be as wide as the line itself and would beat like a doublet.
 
 ## Where the path difference varies across a detector
 
@@ -160,22 +163,29 @@ Total on-axis path difference:
 
 Both routes carry half the power, so `I = 1 + V cos δ` between 0 and 2. The mirror starts 20 µm
 from balance (40 µm of path difference), and the fringe count is measured from that reference, never
-accumulated, so it cannot drift.
+accumulated, so it cannot drift. A count is only meaningful within one source, so changing the source
+or its wavelength starts a new one. **Zero the arms** moves the mirror to where Δ = 0, cancelling the
+gas cell if it is in the beam.
 
 **The compensator plate.** One arm crosses the beam splitter's glass substrate twice more than
-the other. The achromatic part of that extra glass is absorbed into where the mirror's zero
-sits — that is what an operator does when finding the white-light fringe by moving the mirror.
-What cannot be dialled out is the dispersion: each colour picks up a different extra path, so the
-colours reach zero path difference at different mirror positions and no white-light fringe forms.
-The model applies, per spectral group,
+the other. Most of that extra glass is absorbed into where the mirror's zero sits: an operator moves
+the mirror until the fringes are strongest and calls the bright fringe there zero. The strongest
+fringes are where the *group* delays of the two arms match at the source's central wavelength, so the
+zero depends on the group index `n_g = n − λ dn/dλ` rather than on n. What cannot be dialled out is the
+dispersion: the group delay varies across the band, so different colours have their fringes at
+different mirror positions and no white-light fringe forms. The model gives each spectral group two
+offsets, one for its phase and one for the centre of its coherence envelope:
 
 ```
-Δ_offset(λ) = 2 t_substrate (n_BK7(λ) − n_BK7(λ̄_source))
+Δ_phase(λ)    = 2 t_substrate (n(λ)   − n_g(λ̄_source)) − s
+Δ_envelope(λ) = 2 t_substrate (n_g(λ) − n_g(λ̄_source)) − s
 ```
 
-which is zero for any single-line source — so lasers are unaffected, exactly as on the bench —
-and tens of micrometres across the visible band, which is far beyond white light's micrometre of
-coherence.
+where s, at most half a wavelength, moves the zero onto the nearest bright fringe. For a single-line
+source the phase offset is then a whole number of wavelengths, so lasers are unaffected. A filtered
+lamp keeps most of its fringes: about 94 % visibility at 10 nm of bandwidth and 65 % at 20 nm, at
+550 nm. Across the visible band the envelopes spread over tens of micrometres, far beyond white
+light's micrometre of coherence, and the white-light fringes wash out.
 
 ## Mach-Zehnder screen
 
@@ -205,6 +215,9 @@ accumulated counts, which is the entire content of "the photon interferes with i
 anything, or change the geometry; it only makes the route a matter of record. An interference
 pattern is a statement that the routes were not distinguishable, so making them distinguishable
 removes it, and both detectors go flat at 50/50.
+
+Detections already recorded belong to the pattern that was there when they landed, so changing the
+source, the arms, the sample or the marker clears the counts and the marks.
 
 ## Fabry-Pérot screen
 
@@ -237,8 +250,10 @@ resolving power for free — except in light. With absorbing coatings the transm
 lossy mirrors is beautifully sharp and almost too dim to use.
 
 Defaults: λ = 589 nm, R = 0.85, no absorption, and a spacing of about 100 µm (order 340 at
-589 nm, 10–200 µm range) chosen so the centre starts on a bright resonance. The scan sweeps the
-spacing by ±1.5 wavelengths every 6 s. The twin-line option splits the source into two equal
+589 nm, 10–200 µm range) chosen so the centre starts on a bright resonance. One order is only half a
+wavelength of spacing, so a fine control (±400 nm) tunes the cavity onto a peak. The scan sweeps the
+spacing by ±0.75 wavelengths, which is ±1.5 orders, every 6 s; while it is paused, the step button
+moves it by at most a third of a peak's width. The twin-line option splits the source into two equal
 lines separated by 0–200 pm (default 60 pm).
 
 The model treats the cavity as illuminated by narrow lines (0.0005 nm wide), which is the regime an etalon is used
@@ -255,6 +270,10 @@ negligible against the instrument's response.
   less than a pixel on a table drawn at bench scale. Shown truthfully it would show nothing, so the
   drawn displacement is exaggerated by a large constant factor. Every *number* is exact.
 - **Beam splitters are ideal 50/50** apart from the substrate dispersion described above.
+- **Very narrow Fabry-Pérot rings are brightened.** Rings narrower than the detector image can resolve
+  are drawn at their average brightness over a pixel and would fade from view, so a display gain (up
+  to 8) makes up for it. The gain depends on the reflectance, the spacing and the wavelength, never on
+  absorption, so lossy mirrors still dim the pattern.
 - **The Fabry-Pérot ignores the source's finite coherence**, for the reason given under the Fabry-Pérot screen.
 - **The sodium D lines are given equal weight.** D₂ is genuinely the stronger of the pair, but
   the textbook measurement depends on the fringes vanishing *completely* at the visibility nulls,

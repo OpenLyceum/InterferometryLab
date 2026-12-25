@@ -37,6 +37,7 @@ branches to the renderer.
 |---|---|
 | `src/common/model/FringeSpec.ts` | Model → renderer contract; `FringeGroup` carries per-colour path offsets |
 | `src/common/model/fringeIntensity.ts` | Pure interference maths — the sim's inner loop *and* all of its physics |
+| `src/common/model/fringePattern.ts` | Names the pattern (rings, bars, one fringe, none) for descriptions |
 | `src/common/model/spectrum.ts` | Coherence envelopes, line splitting, doublet beats |
 | `src/common/model/refractiveIndex.ts` | Gladstone-Dale gases, N-BK7 Sellmeier, tilted plates |
 | `src/common/model/LightSourceModel.ts` | Source selection → spectral groups |
@@ -60,8 +61,8 @@ string group), a live `ScreenSummaryContent` per screen, and an explicit `pdomOr
 
 The live "current details" paragraph names the *kind* of pattern on the detector — rings, bars,
 one flat fringe, or none — because that is the one thing a sighted user reads instantly and the
-numbers do not convey. `MichelsonScreenSummaryContent` derives it from visibility, `opdSpread()`
-and tilt.
+numbers do not convey. The Michelson gets it from `classifyFringePattern()`, the Fabry-Pérot from
+`ringPatternProperty`.
 
 Keyboard help leads with the slider section on all three screens: several controls (the
 micrometer, mirror tilt) only reach their useful precision via shift-arrow.
@@ -82,7 +83,7 @@ Deliberate departures from fleet conventions, kept here to explain them. No Bato
 
 ## Testing
 
-141 vitest specs; `happy-dom`, template `tests/setup.ts`.
+Vitest with `happy-dom`, template `tests/setup.ts`.
 
 | Path | Covers |
 |---|---|
@@ -90,6 +91,9 @@ Deliberate departures from fleet conventions, kept here to explain them. No Bato
 | `tests/fringeIntensity.test.ts` | detector geometry, two-beam and Airy intensity, finesse, `intensityProfile` |
 | `tests/refractiveIndex.test.ts` | Sellmeier vs published indices, Gladstone-Dale, tilted plates |
 | `tests/interferometerModels.test.ts` | all three models: derived values, controls, reset |
+| `tests/fringePattern.test.ts` | description wording for each kind of pattern |
+| `tests/opticDrawing.test.ts` | law of reflection for the drawn optics, hue of deep red |
+| `tests/browser/` | Playwright: canvas placement, layout in every language |
 | `tests/TimeModel.test.ts` | play/pause clock: defaults, stepping, reset |
 | `tests/memory-leak.test.ts` | dispose/WeakRef, extended to the four nodes that link model Properties |
 
@@ -114,6 +118,10 @@ of being locked in. Keep that property when adding tests.
 - **Contrast and visibility are different things.** `spec.contrast` is a blanket multiplier
   (which-path marker, alignment loss). The source's coherence envelope is computed per spectral
   group inside the renderer from that group's own path difference. Both multiply.
+- **Phase and envelope follow different indices.** In dispersive glass the fringes' phase depends on n
+  and their coherence envelope on the group index, so a `FringeGroup` can carry two offsets.
+- **View y points down.** Tilt mirrors and splitters with `rotationForReflection()` rather than by
+  writing an angle; +45° looks right in code and breaks the law of reflection on screen.
 - **Zero path difference with parallel mirrors shows a single flat tone, not fringes.** That is
   correct. `opdSpread()` exists so the a11y description says so rather than claiming rings.
 - **Fringe counts are derived from a reference, never accumulated**, so they cannot drift.

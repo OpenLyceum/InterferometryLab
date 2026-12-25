@@ -177,9 +177,9 @@ export const MICHELSON_FINE_RANGE_NM = new Range(-2 * NM_PER_UM, 2 * NM_PER_UM);
 
 /**
  * Tilt range (µrad) of the fixed mirror, about each transverse axis. ±300 µrad
- * is about ±1 arcminute, which across a 20 mm beam spans roughly ten straight
- * fringes — enough to see the pattern rotate and compress without becoming a
- * blur at full deflection.
+ * is about ±1 arcminute, which across a 20 mm beam spans about 19 straight
+ * fringes at 633 nm — enough to see the pattern rotate and compress without
+ * becoming a blur at full deflection.
  */
 export const MIRROR_TILT_RANGE_URAD = new Range(-300, 300);
 
@@ -219,6 +219,12 @@ export const REFLECTANCE_RANGE = new Range(0.04, 0.99);
 
 /** Single-pass absorptance range of each etalon mirror coating. */
 export const ABSORPTANCE_RANGE = new Range(0, 0.05);
+
+/**
+ * Fine trim range (nm) of the cavity spacing. One interference order is half a
+ * wavelength of spacing, at most 350 nm, so this reaches a full order either way.
+ */
+export const CAVITY_FINE_SPACING_RANGE_NM = new Range(-400, 400);
 
 /** Cavity spacing range (µm) of the etalon. */
 export const CAVITY_SPACING_RANGE_UM = new Range(10, 200);
@@ -265,9 +271,9 @@ export const LIGHT_SOURCE_MODEL_SETTINGS = {
   /** Doppler-broadened width (FWHM, nm) of a single sodium D line in a low-pressure discharge lamp. Each line on its own stays coherent over tens of millimetres; it is the *pair* that makes the fringes come and go. */
   SODIUM_LINE_BANDWIDTH_NM: 0.005,
   /** A filtered lamp narrower than this is rendered as one group: a single Gaussian whose analytic envelope is exact, and whose colour does not visibly vary across the band. Wider bands are split so their colours separate. */
-  SINGLE_GROUP_BANDWIDTH_NM: 5,
-  /** Wavelength (nm) of one group per this many nm of bandwidth, once split. */
-  NM_PER_GROUP: 5,
+  SINGLE_GROUP_BANDWIDTH_NM: 3,
+  /** One group per this many nm of bandwidth, once split. */
+  NM_PER_GROUP: 3,
   /** Wavelength bounds (nm) of the band the broadband source is sampled over. */
   BROADBAND_MIN_NM: 390,
   /** Broadband max nm (nm). */
@@ -281,7 +287,15 @@ export const SPECTRUM_SETTINGS = {
   /** Exponent below which the coherence envelope is negligible (dimensionless). */
   MIN_COHERENCE_EXPONENT: -50,
   /** Half-width, in standard deviations, of the sampled span of a narrow line. */
-  SAMPLE_HALF_SPAN_SIGMA: 2.2,
+  SAMPLE_HALF_SPAN_SIGMA: 2.6,
+  /** Fewest groups a line is split into (count). Fewer are as wide as the line itself and beat against each other. */
+  MIN_SPLIT_GROUPS: 6,
+} as const;
+
+/** Settings for common/model/fringeIntensity.ts. */
+export const FRINGE_INTENSITY_SETTINGS = {
+  /** Half-range of phase (rad) below which the Airy function is sampled rather than averaged. */
+  MIN_AVERAGED_HALF_RANGE_RAD: 1e-5,
 } as const;
 
 /** Settings for common/view/BeamPathNode.ts. */
@@ -292,6 +306,22 @@ export const BEAM_PATH_NODE_SETTINGS = {
   HALO_WIDTH: 8,
   /** Opacity of the halo at full beam intensity. */
   HALO_OPACITY: 0.22,
+} as const;
+
+/** Settings for common/view/spectralColor.ts. */
+export const SPECTRAL_COLOR_SETTINGS = {
+  /** Longest wavelength (nm) whose hue is taken from the fitted colour matching functions. */
+  LONGEST_FITTED_HUE_NM: 680,
+} as const;
+
+/** Settings for common/view/chartAxes.ts. */
+export const CHART_AXES_SETTINGS = {
+  /** Width kept free to the left of a chart for its value labels (px). */
+  VALUE_LABEL_GUTTER: 12,
+  /** Gap between a value label and the chart (px). */
+  VALUE_LABEL_MARGIN: 3,
+  /** Least spacing between the items under a chart (px). */
+  ROW_SPACING: 8,
 } as const;
 
 /** Settings for common/view/DetectorScreenNode.ts. */
@@ -305,7 +335,7 @@ export const DETECTOR_SCREEN_NODE_SETTINGS = {
 /** Settings for common/view/FringePatternNode.ts. */
 export const FRINGE_PATTERN_NODE_SETTINGS = {
   /** Above this many spectral groups the sample grid drops to the coarse size. */
-  BROADBAND_GROUP_THRESHOLD: 3,
+  BROADBAND_GROUP_THRESHOLD: 6,
 } as const;
 
 /** Settings for common/view/IntensityProfileNode.ts. */
@@ -333,8 +363,6 @@ export const INTENSITY_PROFILE_NODE_SETTINGS = {
   SUM_PLOT_LINE_WIDTH: 1.4,
   /** Grid lines line width (px). */
   GRID_LINES_LINE_WIDTH: 0.5,
-  /** Footer spacing (px). */
-  FOOTER_SPACING: 16,
   /** Constructor spacing (px). */
   CONSTRUCTOR_SPACING: 5,
   /** Create legend spacing (px). */
@@ -455,10 +483,20 @@ export const FABRY_PEROT_MODEL_SETTINGS = {
   INITIAL_REFERENCE_WAVELENGTH: 589,
   /** Linewidth (FWHM, nm) of each source line. Narrow enough that the etalon's own response, not the source, sets what the rings look like — which is the regime an etalon is used in. */
   SOURCE_LINEWIDTH_NM: 0.0005,
-  /** How far the scan sweeps the spacing, in wavelengths. */
-  SCAN_AMPLITUDE_WAVES: 1.5,
+  /** How far the scan sweeps either side of the spacing, in interference orders (half-wavelengths of spacing). */
+  SCAN_AMPLITUDE_ORDERS: 1.5,
   /** Scan period, seconds. */
   SCAN_PERIOD_S: 6,
+  /** Brightness (0–1) the display gain tries to hold for the rings at the detector's edge. */
+  TARGET_EDGE_BRIGHTNESS: 0.15,
+  /** Largest display gain (dimensionless). */
+  MAX_DISPLAY_GAIN: 8,
+  /** Fewest presses of the step button it takes to cross one transmission peak (count). */
+  STEPS_PER_PEAK: 3,
+  /** Where the transmission curve is sampled around each peak, in half-widths from its centre (dimensionless). */
+  PEAK_SAMPLE_OFFSETS: [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 8],
+  /** Widest half-width of a ring, in orders: past this the rings are a ripple, not peaks. */
+  MAX_HALF_WIDTH_ORDERS: 0.25,
   /** Wavelength default (nm). */
   WAVELENGTH_DEFAULT: 589,
   /** Line separation default (pm). */
@@ -493,8 +531,14 @@ export const FABRY_PEROT_CAVITY_PANEL_SETTINGS = {
   SPACING_CONTROL_SHIFT_KEYBOARD_STEP: 0.5,
   /** Spacing control page keyboard step (control/model units). */
   SPACING_CONTROL_PAGE_KEYBOARD_STEP: 25,
-  /** Scan control spacing (px). */
-  SCAN_CONTROL_SPACING: 4,
+  /** Fine spacing control delta (control/model units). */
+  FINE_SPACING_CONTROL_DELTA: 0.1,
+  /** Fine spacing control keyboard step (control/model units). */
+  FINE_SPACING_CONTROL_KEYBOARD_STEP: 5,
+  /** Fine spacing control shift keyboard step (control/model units). */
+  FINE_SPACING_CONTROL_SHIFT_KEYBOARD_STEP: 0.1,
+  /** Fine spacing control page keyboard step (control/model units). */
+  FINE_SPACING_CONTROL_PAGE_KEYBOARD_STEP: 50,
 } as const;
 
 /** Settings for fabry-perot/view/FabryPerotScreenView.ts. */
@@ -562,7 +606,9 @@ export const TRANSMISSION_SPECTRUM_NODE_SETTINGS = {
   UPDATE_LINE_DASH_DASH: 4, // px
   CONSTRUCTOR_UPDATE_LINE_DASH_DASH: 3, // px
 
-  /** Number of points the transmission curve is sampled at. */
+  /** Decimals of the wavelengths at the ends of the horizontal axis (digits). */
+  AXIS_DECIMALS: 3,
+  /** Points in the even grid the transmission curve is sampled on; each peak gets more. */
   SAMPLE_COUNT: 700,
   /** How many free spectral ranges the plot spans with a single source line. */
   SPAN_IN_FSR: 2.2,
@@ -584,10 +630,10 @@ export const MACH_ZEHNDER_MODEL_SETTINGS = {
   ROUTE_INTENSITY: 0.5,
   /** Two equal routes peak at 2; halving puts a bright fringe at full scale. */
   EXPOSURE: 0.5,
-  /** Minimum quadrature resolution along an axis with a nonzero mirror wedge. */
+  /** Fewest samples in any piece of the average over path difference (count). */
   MIN_PORT_SAMPLES: 24,
   /** Samples per shortest-wavelength fringe, to keep the port average free of aliasing. */
-  PORT_SAMPLES_PER_FRINGE: 8,
+  PORT_SAMPLES_PER_FRINGE: 16,
   /** Sample thickness default (µm). */
   SAMPLE_THICKNESS_DEFAULT: 20,
   /** Sample index default (dimensionless). */
@@ -663,7 +709,7 @@ export const MACH_ZEHNDER_SCREEN_VIEW_SETTINGS = {
   /** Side length of each of the two port detectors, view pixels. Smaller than the  single detector on the other screens, because there are two of them and they  share the column with the trace drawn underneath. */
   PORT_DETECTOR_SIZE: 132,
   /** Profile height (px). */
-  PROFILE_HEIGHT: 68,
+  PROFILE_HEIGHT: 52,
   /** Create port spacing (px). */
   CREATE_PORT_SPACING: 6,
   /** Detector column spacing (px). */
@@ -755,6 +801,8 @@ export const COHERENCE_ENVELOPE_NODE_SETTINGS = {
   VISIBILITY_MAX: 1.08,
   /** Spacing of the horizontal gridlines, in visibility. */
   VISIBILITY_GRID_SPACING: 0.5,
+  /** Decimals of the path differences at the ends of the horizontal axis (digits). */
+  AXIS_DECIMALS: 1,
   /** Curve line width (px). */
   CURVE_LINE_WIDTH: 1.6,
   /** Marker line width (px). */
@@ -797,12 +845,14 @@ export const MICHELSON_MIRROR_PANEL_SETTINGS = {
   BUTTONS_SPACING: 6,
 } as const;
 
-/** Settings for michelson/view/MichelsonScreenSummaryContent.ts. */
-export const MICHELSON_SCREEN_SUMMARY_CONTENT_SETTINGS = {
+/** Settings for common/model/fringePattern.ts. */
+export const FRINGE_PATTERN_SETTINGS = {
   /** Below this contrast the pattern is described as washed out; the fringes are still there mathematically but nobody could read them off the screen. */
   WASHED_OUT_VISIBILITY: 0.08,
-  /** Tilt (µrad) above which the wedge dominates the ray-angle term and the rings have straightened into bars. */
-  STRAIGHT_FRINGE_TILT_URAD: 25,
+  /** Points per side of the grid that finds the range of path difference on the detector (count, odd to include the centre). */
+  RANGE_GRID_COUNT: 17,
+  /** Path differences tested for visible fringes across that range (count). */
+  VISIBILITY_SAMPLE_COUNT: 200,
 } as const;
 
 /** Settings for michelson/view/MichelsonScreenView.ts. */
@@ -942,6 +992,7 @@ InterferometryLabNamespace.register("InterferometryLabConstants", {
   MAX_PHOTON_MARKS,
   REFLECTANCE_RANGE,
   ABSORPTANCE_RANGE,
+  CAVITY_FINE_SPACING_RANGE_NM,
   CAVITY_SPACING_RANGE_UM,
   LINE_SEPARATION_RANGE_PM,
   PM_PER_NM,

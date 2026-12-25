@@ -24,8 +24,8 @@ produce rather than drawing a picture of one.
   detection at a time (pausable and steppable), with a which-path marker that erases it — and a
   trace of both ports whose dashed total stays flat, so interference visibly moves light rather
   than destroying it
-- **Fabry-Pérot** — mirror reflectance from 0.04 to 0.99, absorption, cavity spacing and a
-  scanning mode you can pause and step onto a transmission peak, with live finesse, free spectral
+- **Fabry-Pérot** — mirror reflectance from 0.04 to 0.99, absorption, coarse and fine cavity spacing
+  and a scanning mode you can pause and step onto a transmission peak, with live finesse, free spectral
   range and resolving power, plus a transmission spectrum showing whether two lines are resolved
 - **Six light sources** from a helium-neon laser to white light, spanning 200 mm to 1 µm of
   coherence length — including the sodium doublet and its visibility beats

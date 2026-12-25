@@ -32,6 +32,7 @@ import { FABRY_PEROT_MODEL_SETTINGS, FABRYPEROTMODEL_TIME_STEP } from "../../Int
  */
 
 import { BooleanProperty, DerivedProperty, NumberProperty, type TReadOnlyProperty } from "scenerystack/axon";
+import { clamp, roundSymmetric } from "scenerystack/dot";
 import type { TModel } from "scenerystack/joist";
 import { type FringeSpec, toFringeGroups } from "../../common/model/FringeSpec.js";
 import { airyPeakTransmission, reflectiveFinesse } from "../../common/model/fringeIntensity.js";
@@ -39,8 +40,10 @@ import type { SpectralGroup } from "../../common/model/spectrum.js";
 import { TimeModel } from "../../common/TimeModel.js";
 import {
   ABSORPTANCE_RANGE,
+  CAVITY_FINE_SPACING_RANGE_NM,
   CAVITY_SPACING_RANGE_UM,
   DETECTOR_APERTURE_TAN_THETA,
+  FRINGE_SAMPLES_MONOCHROMATIC,
   LINE_SEPARATION_RANGE_PM,
   NM_PER_UM,
   PM_PER_NM,
@@ -58,14 +61,23 @@ const CAVITY_INDEX = 1;
  */
 const SOURCE_LINEWIDTH_NM: number = FABRY_PEROT_MODEL_SETTINGS.SOURCE_LINEWIDTH_NM;
 
-/** How far the scan sweeps the spacing, in wavelengths. */
-const SCAN_AMPLITUDE_WAVES: number = FABRY_PEROT_MODEL_SETTINGS.SCAN_AMPLITUDE_WAVES;
+/** How far the scan sweeps either side of the spacing, in interference orders. */
+const SCAN_AMPLITUDE_ORDERS: number = FABRY_PEROT_MODEL_SETTINGS.SCAN_AMPLITUDE_ORDERS;
 
 /** Scan period, seconds. */
 const SCAN_PERIOD_S: number = FABRY_PEROT_MODEL_SETTINGS.SCAN_PERIOD_S;
 
-/** One frame's worth of sweep, seconds — what the step-forward button advances. */
+/** Most the step-forward button advances the sweep, seconds: one frame's worth. */
 const MANUAL_STEP_DT: number = FABRYPEROTMODEL_TIME_STEP.SECONDS;
+
+/** Fewest presses of the step button it takes to cross one transmission peak. */
+const STEPS_PER_PEAK: number = FABRY_PEROT_MODEL_SETTINGS.STEPS_PER_PEAK;
+
+/** Where the transmission curve is sampled around each peak, in half-widths from its centre. */
+const PEAK_SAMPLE_OFFSETS: readonly number[] = FABRY_PEROT_MODEL_SETTINGS.PEAK_SAMPLE_OFFSETS;
+
+/** Widest half-width of a ring, in orders: past this the rings are a ripple, not peaks. */
+const MAX_HALF_WIDTH_ORDERS: number = FABRY_PEROT_MODEL_SETTINGS.MAX_HALF_WIDTH_ORDERS;
 
 /**
  * Starting spacing, nm: exactly 340 half-waves of the default 589 nm line.
@@ -78,8 +90,48 @@ const MANUAL_STEP_DT: number = FABRYPEROTMODEL_TIME_STEP.SECONDS;
 const INITIAL_SPACING_NM =
   (FABRY_PEROT_MODEL_SETTINGS.INITIAL_RESONANCE_ORDER * FABRY_PEROT_MODEL_SETTINGS.INITIAL_REFERENCE_WAVELENGTH) / 2;
 
-/** Display gain: the Airy peak is already normalized to 1. */
-const EXPOSURE = 1;
+/**
+ * Display gain for the ring pattern.
+ *
+ * As the rings get narrower than the renderer's sample cells, each one's light is
+ * spread over a whole cell and it fades from view, just when it is meant to look
+ * sharpest. The gain makes up for that. It follows the mirrors' reflectance and
+ * the spacing but never their absorption, so losses in the coatings still dim the
+ * pattern, and it is 1 wherever the rings are wide enough to show by themselves.
+ */
+function displayGain(finesse: number, order: number): number {
+  // Orders crossed by one cell at the edge of the detector, where rings crowd most.
+  const cellSize = 2 / FRINGE_SAMPLES_MONOCHROMATIC;
+  const cellOrders = order * DETECTOR_APERTURE_TAN_THETA * DETECTOR_APERTURE_TAN_THETA * cellSize;
+  // Area of an Airy peak of unit height and width 1/finesse, spread over the cell.
+  const edgeBrightness = Math.PI / (2 * finesse * cellOrders);
+  return clamp(
+    FABRY_PEROT_MODEL_SETTINGS.TARGET_EDGE_BRIGHTNESS / edgeBrightness,
+    1,
+    FABRY_PEROT_MODEL_SETTINGS.MAX_DISPLAY_GAIN,
+  );
+}
+
+/** cos θ for a ray reaching the nearest edge of the detector. */
+const EDGE_COSINE = 1 / Math.sqrt(1 + DETECTOR_APERTURE_TAN_THETA ** 2);
+
+/** What the ring pattern looks like, for a description in words. */
+export type RingPattern = {
+  /** False when the mirrors reflect or absorb everything and the screen is black. */
+  readonly isLit: boolean;
+
+  /** Whether the middle of the pattern is a bright spot. */
+  readonly isCenterBright: boolean;
+
+  /** Bright rings between the centre and the nearest edge of the detector, not counting a central spot. */
+  readonly ringCount: number;
+};
+
+/** One point on the transmission curve. */
+export type TransmissionSample = {
+  readonly wavelengthNm: number;
+  readonly transmission: number;
+};
 
 export class FabryPerotModel implements TModel {
   /** Wavelength of the source's main line, nm. */
@@ -99,6 +151,13 @@ export class FabryPerotModel implements TModel {
 
   /** Nominal mirror spacing, nm. */
   public readonly spacingProperty: NumberProperty;
+
+  /**
+   * Small trim added to the nominal spacing, nm. One interference order is only
+   * half a wavelength of spacing, so tuning the cavity onto a peak needs a
+   * control that works in nanometres.
+   */
+  public readonly fineSpacingProperty: NumberProperty;
 
   /**
    * The scan clock. Playing sweeps the spacing the way a scanning etalon's piezo
@@ -145,6 +204,9 @@ export class FabryPerotModel implements TModel {
   /** Whether the two source lines are far enough apart to be told apart. */
   public readonly resolvedProperty: TReadOnlyProperty<boolean>;
 
+  /** What the rings look like, in the terms a description needs. */
+  public readonly ringPatternProperty: TReadOnlyProperty<RingPattern>;
+
   /** The ring pattern on the detector. */
   public readonly fringeSpecProperty: TReadOnlyProperty<FringeSpec>;
 
@@ -167,11 +229,12 @@ export class FabryPerotModel implements TModel {
       units: "nm",
     });
 
+    this.fineSpacingProperty = new NumberProperty(0, { range: CAVITY_FINE_SPACING_RANGE_NM, units: "nm" });
     this.scanOffsetProperty = new NumberProperty(0, { units: "nm" });
 
     this.effectiveSpacingProperty = new DerivedProperty(
-      [this.spacingProperty, this.scanOffsetProperty],
-      (spacing, offset) => spacing + offset,
+      [this.spacingProperty, this.fineSpacingProperty, this.scanOffsetProperty],
+      (spacing, fine, offset) => spacing + fine + offset,
     );
 
     this.roundTripPathProperty = new DerivedProperty(
@@ -232,8 +295,14 @@ export class FabryPerotModel implements TModel {
     );
 
     this.fringeSpecProperty = new DerivedProperty(
-      [this.linesProperty, this.effectiveSpacingProperty, this.reflectanceProperty, this.absorptanceProperty],
-      (lines, spacingNm, reflectance, absorptance): FringeSpec => ({
+      [
+        this.linesProperty,
+        this.effectiveSpacingProperty,
+        this.reflectanceProperty,
+        this.absorptanceProperty,
+        this.wavelengthProperty,
+      ],
+      (lines, spacingNm, reflectance, absorptance, wavelengthNm): FringeSpec => ({
         geometry: {
           // One round trip of the cavity, shortened off-axis by cos θ — the same
           // geometry that gives a Michelson its rings, but read out through a
@@ -247,8 +316,24 @@ export class FabryPerotModel implements TModel {
         groups: toFringeGroups(lines),
         terms: { kind: "multi-beam", reflectance, absorptance, extraPhaseRad: 0 },
         contrast: 1,
-        exposure: EXPOSURE,
+        exposure: displayGain(reflectiveFinesse(reflectance), (2 * CAVITY_INDEX * spacingNm) / wavelengthNm),
       }),
+    );
+
+    this.ringPatternProperty = new DerivedProperty(
+      [this.orderProperty, this.finesseProperty, this.peakTransmissionProperty],
+      (order, finesse, peak): RingPattern => {
+        // A ring is bright within half its width of a whole number of orders.
+        const halfWidth = Math.min(1 / (2 * finesse), MAX_HALF_WIDTH_ORDERS);
+        const isCenterBright = Math.abs(order - roundSymmetric(order)) <= halfWidth;
+        const edgeOrder = order * EDGE_COSINE;
+        const brightOrders = Math.floor(order + halfWidth) - Math.ceil(edgeOrder) + 1;
+        return {
+          isLit: peak > 0,
+          isCenterBright,
+          ringCount: Math.max(0, brightOrders - (isCenterBright ? 1 : 0)),
+        };
+      },
     );
   }
 
@@ -264,6 +349,40 @@ export class FabryPerotModel implements TModel {
     return this.peakTransmissionProperty.value / (1 + coefficient * sine * sine);
   }
 
+  /**
+   * The transmission curve over a band of wavelengths, in order of wavelength.
+   *
+   * An even grid alone steps over the sharp peaks of a high-finesse cavity and
+   * draws them at whatever height it happens to hit, so every resonance in the
+   * band also gets samples at its centre and down its sides.
+   *
+   * @param centerNm - middle of the band, nm
+   * @param halfSpanNm - distance from there to either end, nm
+   * @param gridCount - points in the even grid
+   */
+  public transmissionCurve(centerNm: number, halfSpanNm: number, gridCount: number): TransmissionSample[] {
+    const minNm = centerNm - halfSpanNm;
+    const maxNm = centerNm + halfSpanNm;
+    const roundTripNm = this.roundTripPathProperty.value;
+    const wavelengths: number[] = [];
+
+    for (let i = 0; i < gridCount; i++) {
+      wavelengths.push(minNm + (2 * halfSpanNm * i) / (gridCount - 1));
+    }
+    for (let order = Math.ceil(roundTripNm / maxNm); order <= Math.floor(roundTripNm / minNm); order++) {
+      const resonanceNm = roundTripNm / order;
+      const halfWidthNm = resonanceNm / (2 * order * this.finesseProperty.value);
+      for (const offset of PEAK_SAMPLE_OFFSETS) {
+        wavelengths.push(resonanceNm - offset * halfWidthNm, resonanceNm + offset * halfWidthNm);
+      }
+    }
+
+    return wavelengths
+      .filter((wavelengthNm) => wavelengthNm >= minNm && wavelengthNm <= maxNm)
+      .sort((a, b) => a - b)
+      .map((wavelengthNm) => ({ wavelengthNm, transmission: this.transmissionAt(wavelengthNm) }));
+  }
+
   public reset(): void {
     this.wavelengthProperty.reset();
     this.twinLineProperty.reset();
@@ -271,6 +390,7 @@ export class FabryPerotModel implements TModel {
     this.reflectanceProperty.reset();
     this.absorptanceProperty.reset();
     this.spacingProperty.reset();
+    this.fineSpacingProperty.reset();
     this.scanOffsetProperty.reset();
     this.timer.reset();
   }
@@ -290,14 +410,21 @@ export class FabryPerotModel implements TModel {
     this.updateScanOffset();
   }
 
-  /** Advances the sweep by one frame regardless of the clock — the step button. */
+  /**
+   * Advances the sweep a little regardless of the clock — the step button. A
+   * whole frame would jump clean over a sharp peak, so the step shrinks with the
+   * peaks' width: a peak is 1/finesse of an order wide.
+   */
   public stepOnce(): void {
-    this.timer.timeProperty.value += MANUAL_STEP_DT;
+    const fastestOrdersPerSecond = (2 * Math.PI * SCAN_AMPLITUDE_ORDERS) / SCAN_PERIOD_S;
+    const peakStepDt = 1 / (STEPS_PER_PEAK * this.finesseProperty.value * fastestOrdersPerSecond);
+    this.timer.advance(Math.min(MANUAL_STEP_DT, peakStepDt));
     this.updateScanOffset();
   }
 
   private updateScanOffset(): void {
     const phase = (2 * Math.PI * this.timer.timeProperty.value) / SCAN_PERIOD_S;
-    this.scanOffsetProperty.value = SCAN_AMPLITUDE_WAVES * this.wavelengthProperty.value * 0.5 * Math.sin(phase);
+    // One order is half a wavelength of spacing.
+    this.scanOffsetProperty.value = SCAN_AMPLITUDE_ORDERS * (this.wavelengthProperty.value / 2) * Math.sin(phase);
   }
 }

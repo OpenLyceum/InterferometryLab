@@ -29,6 +29,10 @@ import { SPECTRUM_SETTINGS } from "../../InterferometryLabConstants.js";
  * lines) matters: a finite set of monochromatic lines is periodic in Δ, so its
  * fringes would revive at large OPD. Groups with the correct width do not — each
  * one damps on its own, so the total envelope decays once and stays decayed.
+ *
+ * Giving each group a width also widens the sum, so the groups' weights follow a
+ * slightly narrower Gaussian than the line itself. Variances add, and the two
+ * together make up exactly the line's own.
  */
 
 import InterferometryLabNamespace from "../../InterferometryLabNamespace.js";
@@ -38,6 +42,12 @@ const FWHM_TO_SIGMA = 2 * Math.sqrt(2 * Math.LN2);
 
 /** Half-width, in standard deviations, of the sampled span of a narrow line. */
 const SAMPLE_HALF_SPAN_SIGMA: number = SPECTRUM_SETTINGS.SAMPLE_HALF_SPAN_SIGMA;
+
+/**
+ * Fewest groups a line is ever split into. With two or three, each group is as
+ * wide as the line and the pair beats like a doublet.
+ */
+const MIN_SPLIT_GROUPS: number = SPECTRUM_SETTINGS.MIN_SPLIT_GROUPS;
 
 /**
  * A Gaussian slice of a source's spectrum. The renderer evaluates one
@@ -119,12 +129,13 @@ export function doubletVisibility(opdNm: number, centerNm: number, separationNm:
  *
  * Each group is centred on its own slice of the line and given the slice's
  * width, so the groups reassemble the original line rather than sampling it at
- * isolated points. `clampRange` trims the span to the detectable band (there is
- * no point rendering ultraviolet groups).
+ * isolated points. `minNm` and `maxNm` trim the span to the detectable band
+ * (there is no point rendering ultraviolet groups).
  *
  * @param centerNm - centre wavelength, nm
  * @param fwhmNm - full width at half maximum, nm
- * @param count - number of groups; 1 returns the line unchanged
+ * @param count - number of groups; 1 returns the line unchanged, and anything more
+ *                is raised to at least `MIN_SPLIT_GROUPS`
  * @param minNm - lower wavelength bound of the sampled span, nm
  * @param maxNm - upper wavelength bound of the sampled span, nm
  */
@@ -146,18 +157,20 @@ export function splitLine(
     return [{ wavelengthNm: centerNm, bandwidthNm: fwhmNm, weight: 1 }];
   }
 
-  const sliceWidth = (hi - lo) / count;
+  const groupCount = Math.max(count, MIN_SPLIT_GROUPS);
+  const sliceWidth = (hi - lo) / groupCount;
+  const groupSigma = sliceWidth / 2;
+  // What is left of the line's variance once each group has taken its own share.
+  const weightSigma = Math.sqrt(sigma * sigma - groupSigma * groupSigma);
   const groups: SpectralGroup[] = [];
   let total = 0;
 
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < groupCount; i++) {
     const wavelengthNm = lo + sliceWidth * (i + 0.5);
-    const z = (wavelengthNm - centerNm) / sigma;
+    const z = (wavelengthNm - centerNm) / weightSigma;
     const weight = Math.exp(-0.5 * z * z);
     total += weight;
-    // Each slice is itself Gaussian-ish; give it the FWHM its width implies so the
-    // groups' envelopes add up to the parent line's envelope instead of reviving.
-    groups.push({ wavelengthNm, bandwidthNm: sliceWidth * FWHM_TO_SIGMA * 0.5, weight });
+    groups.push({ wavelengthNm, bandwidthNm: groupSigma * FWHM_TO_SIGMA, weight });
   }
 
   return groups.map((group) => ({ ...group, weight: group.weight / total }));
@@ -177,7 +190,6 @@ export function normalizeWeights(groups: readonly SpectralGroup[]): SpectralGrou
 
 /**
  * Power-weighted mean wavelength (nm) of a spectrum.
- * @internal Exported for unit tests; not part of the application API.
  */
 export function meanWavelength(groups: readonly SpectralGroup[]): number {
   const total = groups.reduce((sum, group) => sum + group.weight, 0);
@@ -193,11 +205,12 @@ export function meanWavelength(groups: readonly SpectralGroup[]): number {
  * visibility readout reports.
  *
  * Each group contributes weight · V_group(Δ) · cos(2πΔ/λ_group); the resultant
- * amplitude is the modulus of their phasor sum. Renderable groups may carry a
- * dispersive OPD offset, which affects both their phase and coherence envelope.
+ * amplitude is the modulus of their phasor sum. Renderable groups may carry
+ * dispersive offsets: one for the phase, and one for the centre of the coherence
+ * envelope, which defaults to the first.
  */
 export function spectrumVisibility(
-  groups: readonly (SpectralGroup & { readonly opdOffsetNm?: number })[],
+  groups: readonly (SpectralGroup & { readonly opdOffsetNm?: number; readonly envelopeOffsetNm?: number })[],
   opdNm: number,
 ): number {
   let real = 0;
@@ -206,7 +219,8 @@ export function spectrumVisibility(
 
   for (const group of groups) {
     const groupOpdNm = opdNm + (group.opdOffsetNm ?? 0);
-    const envelope = group.weight * lineVisibility(groupOpdNm, group.wavelengthNm, group.bandwidthNm);
+    const envelopeOpdNm = opdNm + (group.envelopeOffsetNm ?? group.opdOffsetNm ?? 0);
+    const envelope = group.weight * lineVisibility(envelopeOpdNm, group.wavelengthNm, group.bandwidthNm);
     const phase = (2 * Math.PI * groupOpdNm) / group.wavelengthNm;
     real += envelope * Math.cos(phase);
     imaginary += envelope * Math.sin(phase);

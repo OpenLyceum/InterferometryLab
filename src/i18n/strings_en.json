@@ -88,6 +88,7 @@
     "reflectance": "Mirror reflectance",
     "absorptance": "Mirror absorption",
     "spacing": "Mirror spacing",
+    "fineSpacing": "Fine spacing",
     "scanCavity": "Scan the spacing",
     "finesse": "Finesse",
     "freeSpectralRange": "Free spectral range",
@@ -97,6 +98,7 @@
     "sourceLines": "Source",
     "twinLine": "Add a second line",
     "lineSeparation": "Line separation",
+    "resolutionLimit": "Smallest resolvable separation",
     "spectrum": "Transmission spectrum",
     "resolved": "The two lines are resolved",
     "unresolved": "The two lines are not resolved"
@@ -104,7 +106,9 @@
   "a11y": {
     "common": {
       "intensityProfileFringes": "A trace of intensity across the middle of the detector: {{count}} bright fringes, at {{contrast}} contrast.",
-      "intensityProfileFlat": "A trace of intensity across the middle of the detector. It is flat — the whole field sits on a single fringe."
+      "intensityProfileFlat": "A trace of intensity across the middle of the detector. It is flat — the whole field sits on a single fringe.",
+      "intensityProfileParallel": "A trace of intensity across the middle of the detector. It is flat — the fringes run parallel to this line.",
+      "intensityProfileNoFringes": "A trace of intensity across the middle of the detector. It is flat — the beams do not interfere visibly along it."
     },
     "michelson": {
       "screenSummary": {
@@ -124,12 +128,17 @@
         "bandwidth": "Source bandwidth",
         "coarse": "Movable mirror coarse travel",
         "micrometer": "Movable mirror micrometer",
+        "micrometerHelpText": "Moves the same mirror by nanometres. Half a wavelength of travel shifts the pattern by one fringe.",
         "zeroTheArms": "Zero the arms",
+        "zeroTheArmsHelpText": "Moves the mirror to where the optical path difference is zero, allowing for the gas cell.",
         "resetCount": "Reset the fringe count",
         "tiltHorizontal": "Fixed mirror tilt about the vertical axis",
         "tiltVertical": "Fixed mirror tilt about the horizontal axis",
+        "tiltHelpText": "Tilting the mirror wedges the two beams against each other and spreads the pattern into straight fringes.",
         "compensatorPlate": "Compensator plate in the beam",
+        "compensatorPlateHelpText": "Gives both arms the same thickness of glass. Without it, white-light fringes wash out.",
         "insertCell": "Gas cell in the beam",
+        "insertCellHelpText": "Light crosses the cell twice. Change its pressure and count the fringes that pass to measure the index of the gas.",
         "pressure": "Gas cell pressure"
       },
       "responses": {
@@ -155,16 +164,22 @@
         "wavelength": "Source wavelength",
         "bandwidth": "Source bandwidth",
         "pathImbalance": "Path imbalance",
+        "pathImbalanceHelpText": "Makes one arm longer than the other, which moves light from one port to the other.",
         "tiltHorizontal": "Mirror tilt about the vertical axis",
         "tiltVertical": "Mirror tilt about the horizontal axis",
+        "tiltHelpText": "Tilting the mirror wedges the two beams against each other and spreads the pattern into straight fringes.",
         "insertSample": "Sample slide in the beam",
         "thickness": "Sample thickness",
         "index": "Sample index of refraction",
         "slideTilt": "Sample slide tilt",
+        "slideTiltHelpText": "Tilting the slide lengthens the path through it, so the added path length changes smoothly.",
         "mode": "Beam mode",
         "photonRate": "Photon emission rate",
+        "photonEmission": "Photon emission",
         "whichPath": "Which-path marker",
-        "clearCounts": "Clear the photon counts"
+        "whichPathHelpText": "Records which path each photon takes. The two paths can then be told apart, so the interference disappears.",
+        "clearCounts": "Clear the photon counts",
+        "clearCountsHelpText": "The counts also clear whenever a change of setting changes the pattern."
       },
       "responses": {
         "whichPathOn": "Which-path marker on; interference pattern erased.",
@@ -177,21 +192,34 @@
     "fabryPerot": {
       "screenSummary": {
         "playArea": "A Fabry-Pérot interferometer. Light enters a cavity between two partly reflecting mirrors and bounces back and forth many times before leaving, so many beams interfere at once and the transmitted rings are far sharper than two-beam fringes.",
-        "controlArea": "The control area has the source wavelength and an optional second line, the cavity's mirror reflectance, absorption and spacing, and a Reset All button that returns the simulation to its starting state.",
+        "controlArea": "The control area has the source wavelength and an optional second line, the cavity's mirror reflectance, absorption, spacing and fine spacing, a scan of the spacing that can be paused and stepped, and a Reset All button that returns the simulation to its starting state.",
         "interactionHint": "Raise the mirror reflectance and watch the broad rings narrow into sharp peaks."
       },
-      "currentDetails": "The mirror reflectance is {{reflectance}}, giving a finesse of {{finesse}}. The cavity spacing is {{spacing}} and the free spectral range is {{freeSpectralRange}}. {{resolutionDetail}}",
+      "currentDetails": "The mirror reflectance is {{reflectance}}, giving a finesse of {{finesse}} and a peak transmission of {{peakTransmission}}. The cavity spacing is {{spacing}} and the free spectral range is {{freeSpectralRange}}. {{patternDetail}} {{scanDetail}} {{resolutionDetail}}",
+      "brightCenterDetail": "The centre of the detector is bright. Number of bright rings around it: {{rings}}.",
+      "darkCenterDetail": "The centre of the detector is dark. Number of bright rings around it: {{rings}}.",
+      "unlitDetail": "The detector is black, because the mirrors reflect or absorb all of the light.",
+      "scanRunningDetail": "The mirror spacing is being scanned.",
+      "scanPausedDetail": "The scan is paused.",
       "resolvedDetail": "The two source lines are resolved.",
       "unresolvedDetail": "The two source lines are not resolved.",
       "singleLineDetail": "The source has a single line.",
+      "spectrum": "A curve of cavity transmission against wavelength, from {{min}} to {{max}}. Its peaks reach {{peak}}, are {{width}} wide at half height and repeat every {{spacing}}. At the centre of the curve, the source wavelength, the transmission is {{transmission}}.",
       "controls": {
         "wavelength": "Source wavelength",
         "twinLine": "Second source line",
+        "twinLineHelpText": "Adds a line close in wavelength to the first, to test whether the cavity can separate them.",
         "lineSeparation": "Separation between the two source lines",
         "reflectance": "Mirror reflectance",
+        "reflectanceHelpText": "Higher reflectance gives narrower rings and peaks.",
         "absorptance": "Mirror absorption",
+        "absorptanceHelpText": "The share of light lost at each mirror. It dims the peaks without moving them.",
         "spacing": "Mirror spacing",
-        "scanCavity": "Scan the mirror spacing"
+        "spacingHelpText": "A wider cavity separates closer lines but has a smaller free spectral range.",
+        "fineSpacing": "Fine adjustment of the mirror spacing",
+        "fineSpacingHelpText": "Changes the spacing by nanometres, to tune the cavity onto a transmission peak.",
+        "scanCavity": "Scan the mirror spacing",
+        "scanCavityHelpText": "Sweeps the spacing back and forth through about three interference orders. Pause it and step forward to settle on a peak."
       },
       "responses": {
         "twinLineAdded": "Second source line added.",

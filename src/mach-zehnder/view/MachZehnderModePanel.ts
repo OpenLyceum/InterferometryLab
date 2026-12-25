@@ -94,6 +94,7 @@ export class MachZehnderModePanel extends TitledPanel {
       machZehnder.whichPathStringProperty,
       a11y.whichPathStringProperty,
       {
+        accessibleHelpText: a11y.whichPathHelpTextStringProperty,
         accessibleContextResponseChecked: responses.whichPathOnStringProperty,
         accessibleContextResponseUnchecked: responses.whichPathOffStringProperty,
       },
@@ -112,6 +113,7 @@ export class MachZehnderModePanel extends TitledPanel {
         clearButton.addAccessibleContextResponse(responses.countsClearedStringProperty);
       },
       a11y.clearCountsStringProperty,
+      a11y.clearCountsHelpTextStringProperty,
     );
 
     const photonBox = new VBox({

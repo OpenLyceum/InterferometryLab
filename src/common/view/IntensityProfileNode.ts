@@ -36,6 +36,8 @@ import { LABEL_FONT_SIZE, PANEL_CORNER_RADIUS } from "../../InterferometryLabCon
 import { StringManager } from "../../i18n/StringManager.js";
 import type { FringeSpec } from "../model/FringeSpec.js";
 import { intensityProfile } from "../model/fringeIntensity.js";
+import { classifyFringePattern } from "../model/fringePattern.js";
+import { createAxisText, createHorizontalAxisRow, createValueLabels, VALUE_LABEL_GUTTER } from "./chartAxes.js";
 
 /**
  * Points sampled across the detector. Matched to the renderer's monochromatic
@@ -45,9 +47,8 @@ import { intensityProfile } from "../model/fringeIntensity.js";
 const SAMPLE_COUNT: number = INTENSITY_PROFILE_NODE_SETTINGS.SAMPLE_COUNT;
 
 /**
- * Below this modulation the trace is called flat rather than fringed. A pattern
- * this shallow is a single fringe filling the field, which is a real and
- * commonly reached state — see `opdSpread` in the model.
+ * Below this modulation the trace is called flat rather than fringed. That can
+ * happen for three different reasons, which the description tells apart.
  */
 const FLAT_CONTRAST: number = INTENSITY_PROFILE_NODE_SETTINGS.FLAT_CONTRAST;
 
@@ -129,8 +130,10 @@ export class IntensityProfileNode extends VBox {
     const strings = StringManager.getInstance();
     const common = strings.getCommonStrings();
 
+    const plotWidth = options.width - VALUE_LABEL_GUTTER;
+
     const chartTransform = new ChartTransform({
-      viewWidth: options.width,
+      viewWidth: plotWidth,
       viewHeight: options.height,
       // u runs edge to edge across the detector, exactly as the renderer uses it.
       modelXRange: new Range(-1, 1),
@@ -204,8 +207,8 @@ export class IntensityProfileNode extends VBox {
     const multilink = Multilink.multilinkAny(specProperties, update);
 
     const chart = new Node({
-      children: [chartRectangle, clipped],
-      localBounds: new Bounds2(0, 0, options.width, options.height),
+      children: [chartRectangle, clipped, createValueLabels(chartTransform, [0, 1])],
+      localBounds: new Bounds2(-VALUE_LABEL_GUTTER, 0, plotWidth, options.height),
     });
 
     const title = new Text(common.intensityProfileStringProperty, {
@@ -214,21 +217,16 @@ export class IntensityProfileNode extends VBox {
       maxWidth: options.width,
     });
 
-    const axisLabel = new Text(common.detectorPositionStringProperty, {
-      font: new PhetFont(LABEL_FONT_SIZE - 1),
-      fill: InterferometryLabColors.plotAxisColorProperty,
-      maxWidth: options.width,
-    });
+    // The ends are the edges of the detector, in the coordinate the model uses.
+    const axisRow = createHorizontalAxisRow(
+      createAxisText("-1"),
+      createAxisText(common.detectorPositionStringProperty),
+      createAxisText("1"),
+      options.width,
+    );
 
-    // The axis label and the legend share a row when both are present. They are
-    // both one line of small print about the same chart, and the vertical space
-    // a second row costs is space the control panels below need.
     const legend = createLegend(traces, options);
-    const footer = legend
-      ? new HBox({ spacing: INTENSITY_PROFILE_NODE_SETTINGS.FOOTER_SPACING, children: [axisLabel, legend] })
-      : axisLabel;
-
-    const children: Node[] = [title, chart, footer];
+    const children: Node[] = legend ? [title, chart, axisRow, legend] : [title, chart, axisRow];
 
     const description = describeProfile(traces[0].specProperty, options.descriptionSuffix);
 
@@ -309,10 +307,12 @@ function describeProfile(
       specProperty,
       a11y.intensityProfileFringesStringProperty,
       a11y.intensityProfileFlatStringProperty,
+      a11y.intensityProfileParallelStringProperty,
+      a11y.intensityProfileNoFringesStringProperty,
       units.percentStringProperty,
       suffix ?? NoSuffixProperty,
     ],
-    (spec, fringesPattern, flatText, percentPattern, suffixText) => {
+    (spec, fringesPattern, flatText, parallelText, noFringesText, percentPattern, suffixText) => {
       const values = intensityProfile(spec, SAMPLE_COUNT);
 
       let min = Number.POSITIVE_INFINITY;
@@ -324,7 +324,8 @@ function describeProfile(
       const contrast = max + min > 0 ? (max - min) / (max + min) : 0;
 
       if (contrast < FLAT_CONTRAST) {
-        return flatText;
+        const kind = classifyFringePattern(spec);
+        return kind === "none" ? noFringesText : kind === "uniform" ? flatText : parallelText;
       }
 
       // Count the peaks the trace actually draws, by walking it and marking each

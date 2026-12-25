@@ -26,6 +26,7 @@ import {
   createMirrorNode,
   createSourceNode,
   createTableLabel,
+  rotationForReflection,
 } from "../../common/view/opticNodes.js";
 import { sourceColorProperty } from "../../common/view/sourceColor.js";
 import { MICHELSON_COARSE_RANGE_NM } from "../../InterferometryLabConstants.js";
@@ -57,6 +58,12 @@ const GAS_CELL = new Vector2(MICHELSON_TABLE_NODE_SETTINGS.GAS_CELL_X, MICHELSON
 
 /** Width of the mirrors and plates, view pixels. */
 const OPTIC_WIDTH: number = MICHELSON_TABLE_NODE_SETTINGS.OPTIC_WIDTH;
+
+/** The splitter sends light from the source, travelling right, up to M₁. */
+const SPLITTER_ROTATION = rotationForReflection(
+  SPLITTER.minus(SOURCE).normalized(),
+  MOVABLE_MIRROR.minus(SPLITTER).normalized(),
+);
 
 /**
  * How far the movable mirror slides on screen at the end of its travel, view
@@ -90,7 +97,7 @@ export class MichelsonTableNode extends Node {
     const source = createSourceNode(52, MICHELSON_TABLE_NODE_SETTINGS.SOURCE_HEIGHT, beamColor);
     source.translation = SOURCE;
 
-    const splitter = createBeamSplitterNode(OPTIC_WIDTH + 10);
+    const splitter = createBeamSplitterNode(OPTIC_WIDTH + 10, SPLITTER_ROTATION);
     splitter.translation = SPLITTER;
 
     // Reflective face towards the splitter, i.e. pointing back along −x.
@@ -102,7 +109,8 @@ export class MichelsonTableNode extends Node {
     movableMirror.rotation = Math.PI;
 
     const compensator = createGlassPlateNode(OPTIC_WIDTH + 10);
-    compensator.rotation = Math.PI / 4;
+    // Parallel to the splitter, so both arms cross the same thickness of glass.
+    compensator.rotation = SPLITTER_ROTATION;
     compensator.translation = COMPENSATOR;
     compensator.visibleProperty = model.compensatorPlateProperty;
 

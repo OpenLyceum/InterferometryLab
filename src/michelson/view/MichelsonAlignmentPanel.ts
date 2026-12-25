@@ -26,18 +26,21 @@ export class MichelsonAlignmentPanel extends TitledPanel {
       michelson.tiltHorizontalStringProperty,
       model.tiltHorizontalProperty,
       a11y.tiltHorizontalStringProperty,
+      a11y.tiltHelpTextStringProperty,
     );
 
     const tiltVerticalControl = createTiltControl(
       michelson.tiltVerticalStringProperty,
       model.tiltVerticalProperty,
       a11y.tiltVerticalStringProperty,
+      a11y.tiltHelpTextStringProperty,
     );
 
     const compensatorCheckbox = createCheckbox(
       model.compensatorPlateProperty,
       michelson.compensatorPlateStringProperty,
       a11y.compensatorPlateStringProperty,
+      { accessibleHelpText: a11y.compensatorPlateHelpTextStringProperty },
     );
 
     super(michelson.alignmentStringProperty, [tiltHorizontalControl, tiltVerticalControl, compensatorCheckbox], {

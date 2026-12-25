@@ -12,11 +12,12 @@ import { FABRY_PEROT_SCREEN_VIEW_SETTINGS } from "../../InterferometryLabConstan
  */
 
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
-import { HBox, Node } from "scenerystack/scenery";
+import { HBox, Node, VBox } from "scenerystack/scenery";
 import { ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
 import { Utterance } from "scenerystack/utterance-queue";
 import { FLAT_RESET_ALL_BUTTON_OPTIONS } from "../../common/InterferometryLabButtonOptions.js";
+import { createTimeControl } from "../../common/view/controlFactory.js";
 import { DetectorScreenNode } from "../../common/view/DetectorScreenNode.js";
 import { lengthProperty, percentProperty, plainProperty, unitProperty } from "../../common/view/formatters.js";
 import { ReadoutBlock } from "../../common/view/ReadoutBlock.js";
@@ -95,7 +96,7 @@ export class FabryPerotScreenView extends ScreenView {
       { label: fabryPerot.orderStringProperty, value: plainProperty(model.orderProperty, 0) },
       { label: fabryPerot.resolvingPowerStringProperty, value: plainProperty(model.resolvingPowerProperty, 0) },
       {
-        label: fabryPerot.lineSeparationStringProperty,
+        label: fabryPerot.resolutionLimitStringProperty,
         value: unitProperty(model.resolutionLimitProperty, units.picometersStringProperty, 1),
       },
       {
@@ -108,10 +109,28 @@ export class FabryPerotScreenView extends ScreenView {
       contentWidth: PANEL_CONTENT_WIDTH + 60,
     });
 
+    // The sweep is a clock, not a setting, so it gets a clock's controls. Being
+    // able to stop it is the point: a transmission peak is narrow at high finesse
+    // and goes past in a fraction of a second, and the step button walks onto one
+    // a little at a time.
+    const scanA11y = strings.getFabryPerotA11yStrings().controls;
+    const scanControl = createTimeControl(
+      model.timer.isPlayingProperty,
+      () => model.stepOnce(),
+      scanA11y.scanCavityStringProperty,
+      scanA11y.scanCavityHelpTextStringProperty,
+    );
+    // Wrapped so that the panel does not stretch the buttons apart.
+    const scanPanel = new TitledPanel(fabryPerot.scanCavityStringProperty, [new Node({ children: [scanControl] })]);
+
     const controlRow = new HBox({
       spacing: PANEL_SPACING,
       align: "top",
-      children: [sourcePanel, cavityPanel, readoutPanel],
+      children: [
+        sourcePanel,
+        cavityPanel,
+        new VBox({ spacing: PANEL_SPACING, align: "left", children: [readoutPanel, scanPanel] }),
+      ],
     });
     controlRow.left = this.layoutBounds.minX + SCREEN_VIEW_MARGIN;
     controlRow.top = topRow.bottom + PANEL_SPACING;
@@ -130,7 +149,7 @@ export class FabryPerotScreenView extends ScreenView {
 
     this.addChild(
       new Node({
-        pdomOrder: [sourcePanel, cavityPanel, resetAllButton],
+        pdomOrder: [sourcePanel, cavityPanel, scanPanel, resetAllButton],
       }),
     );
 

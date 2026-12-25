@@ -7,7 +7,7 @@ import { MACH_ZEHNDER_SAMPLE_PANEL_SETTINGS } from "../../InterferometryLabConst
  *
  * A slide of thickness t and index n replaces t of air with t of glass, adding
  * t(n − 1) to that arm and shifting the fringes by t(n − 1)/λ of a period.
- * Twenty micrometres of ordinary crown glass is worth about eighteen fringes at
+ * Twenty micrometres of ordinary crown glass is worth about sixteen fringes at
  * 633 nm, which is why this is a practical way to measure the thickness of
  * something far too thin to put a micrometer on.
  *
@@ -84,6 +84,7 @@ export class MachZehnderSamplePanel extends TitledPanel {
       SAMPLE_TILT_RANGE_DEG,
       {
         accessibleName: a11y.slideTiltStringProperty,
+        accessibleHelpText: a11y.slideTiltHelpTextStringProperty,
         valuePattern: units.degreesStringProperty,
         decimals: 1,
         delta: MACH_ZEHNDER_SAMPLE_PANEL_SETTINGS.TILT_CONTROL_DELTA,

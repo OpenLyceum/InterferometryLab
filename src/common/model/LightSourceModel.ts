@@ -41,7 +41,7 @@ const SODIUM_LINE_BANDWIDTH_NM: number = LIGHT_SOURCE_MODEL_SETTINGS.SODIUM_LINE
  */
 const SINGLE_GROUP_BANDWIDTH_NM: number = LIGHT_SOURCE_MODEL_SETTINGS.SINGLE_GROUP_BANDWIDTH_NM;
 
-/** Wavelength (nm) of one group per this many nm of bandwidth, once split. */
+/** One group per this many nm of bandwidth, once split (and never fewer than `splitLine` allows). */
 const NM_PER_GROUP: number = LIGHT_SOURCE_MODEL_SETTINGS.NM_PER_GROUP;
 
 /** Wavelength bounds (nm) of the band the broadband source is sampled over. */

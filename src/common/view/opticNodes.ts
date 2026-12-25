@@ -17,6 +17,7 @@ import { OPTIC_NODES_SETTINGS } from "../../InterferometryLabConstants.js";
  */
 
 import type { TReadOnlyProperty } from "scenerystack/axon";
+import type { Vector2 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import { Circle, type Color, Line, Node, Path, Rectangle, Text } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
@@ -31,6 +32,23 @@ const MOUNT_DEPTH: number = OPTIC_NODES_SETTINGS.MOUNT_DEPTH;
 
 /** Thickness of a glass plate (beam splitter, compensator, slide), in view pixels. */
 const GLASS_THICKNESS: number = OPTIC_NODES_SETTINGS.GLASS_THICKNESS;
+
+/**
+ * Rotation that makes a mirror, splitter or plate turn a beam from one direction
+ * to another. By the law of reflection the surface's normal bisects the reversed
+ * incoming ray and the outgoing one, so it points along `outgoing − incoming`.
+ *
+ * Working it out here rather than writing angles down keeps the drawing honest:
+ * view y points down, which makes it easy to tilt a plate the wrong way round.
+ *
+ * @param incoming - unit direction of the beam before the optic, view coordinates
+ * @param outgoing - unit direction of the reflected beam, view coordinates
+ * @returns rotation, radians, for a Node whose reflecting face points towards −y
+ */
+export function rotationForReflection(incoming: Vector2, outgoing: Vector2): number {
+  const normal = outgoing.minus(incoming);
+  return Math.atan2(normal.x, -normal.y);
+}
 
 /**
  * A mirror: a reflective plate with a mount behind it. Drawn centred on the
@@ -63,8 +81,9 @@ export function createMirrorNode(length: number, options?: { partial?: boolean }
  * dark while the other is bright.
  *
  * @param length - width of the plate, view pixels
+ * @param rotation - from {@link rotationForReflection}, radians
  */
-export function createBeamSplitterNode(length: number): Node {
+export function createBeamSplitterNode(length: number, rotation: number): Node {
   const plate = new Rectangle(-length / 2, -GLASS_THICKNESS / 2, length, GLASS_THICKNESS, {
     fill: InterferometryLabColors.glassColorProperty,
     stroke: InterferometryLabColors.glassStrokeColorProperty,
@@ -77,7 +96,7 @@ export function createBeamSplitterNode(length: number): Node {
     lineDash: [OPTIC_NODES_SETTINGS.COATING_LINE_DASH_DASH, 2],
   });
 
-  return new Node({ children: [plate, coating], rotation: Math.PI / 4 });
+  return new Node({ children: [plate, coating], rotation });
 }
 
 /**

@@ -25,36 +25,56 @@ const MILLIMETER_THRESHOLD_NM = 2 * NM_PER_MM;
 
 /**
  * Formats an optical length given in nanometres, choosing nm, µm or mm so the
- * displayed number stays between roughly 1 and 2000.
+ * displayed number stays between roughly 1 and 2000. Reads the current locale's
+ * strings once; use {@link lengthProperty} for text that has to follow them.
  *
- * @param nanometersProperty - the length, nm
+ * @param nanometers - the length, nm
  * @param decimals - digits after the decimal point in the chosen unit
  */
-export function lengthProperty(nanometersProperty: TReadOnlyProperty<number>, decimals = 1): TReadOnlyProperty<string> {
+export function formatLength(nanometers: number, decimals: number): string {
   const units = StringManager.getInstance().getUnitStrings();
-  const common = StringManager.getInstance().getCommonStrings();
+  if (!Number.isFinite(nanometers)) {
+    return StringManager.getInstance().getCommonStrings().unlimitedStringProperty.value;
+  }
+  const magnitude = Math.abs(nanometers);
+  if (magnitude >= MILLIMETER_THRESHOLD_NM) {
+    return StringUtils.fillIn(units.millimetersStringProperty.value, {
+      value: toFixed(nanometers / NM_PER_MM, decimals),
+    });
+  }
+  if (magnitude >= MICROMETER_THRESHOLD_NM) {
+    return StringUtils.fillIn(units.micrometersStringProperty.value, {
+      value: toFixed(nanometers / NM_PER_UM, decimals),
+    });
+  }
+  return StringUtils.fillIn(units.nanometersStringProperty.value, { value: toFixed(nanometers, decimals) });
+}
 
-  return new DerivedProperty(
-    [
-      nanometersProperty,
-      units.nanometersStringProperty,
-      units.micrometersStringProperty,
-      units.millimetersStringProperty,
-      common.unlimitedStringProperty,
-    ],
-    (nanometers, nmPattern, umPattern, mmPattern, unlimited) => {
-      if (!Number.isFinite(nanometers)) {
-        return unlimited;
-      }
-      const magnitude = Math.abs(nanometers);
-      if (magnitude >= MILLIMETER_THRESHOLD_NM) {
-        return StringUtils.fillIn(mmPattern, { value: toFixed(nanometers / NM_PER_MM, decimals) });
-      }
-      if (magnitude >= MICROMETER_THRESHOLD_NM) {
-        return StringUtils.fillIn(umPattern, { value: toFixed(nanometers / NM_PER_UM, decimals) });
-      }
-      return StringUtils.fillIn(nmPattern, { value: toFixed(nanometers, decimals) });
-    },
+/**
+ * The string Properties {@link formatLength} reads, for a derivation or multilink
+ * that has to run again when the language changes.
+ */
+export function lengthStringProperties(): [
+  TReadOnlyProperty<string>,
+  TReadOnlyProperty<string>,
+  TReadOnlyProperty<string>,
+  TReadOnlyProperty<string>,
+] {
+  const units = StringManager.getInstance().getUnitStrings();
+  return [
+    units.nanometersStringProperty,
+    units.micrometersStringProperty,
+    units.millimetersStringProperty,
+    StringManager.getInstance().getCommonStrings().unlimitedStringProperty,
+  ];
+}
+
+/**
+ * {@link formatLength} as a Property, following both the length and the language.
+ */
+export function lengthProperty(nanometersProperty: TReadOnlyProperty<number>, decimals = 1): TReadOnlyProperty<string> {
+  return new DerivedProperty([nanometersProperty, ...lengthStringProperties()], (nanometers) =>
+    formatLength(nanometers, decimals),
   );
 }
 

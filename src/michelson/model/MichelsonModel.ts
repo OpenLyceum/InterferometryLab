@@ -24,12 +24,16 @@ import { MICHELSON_MODEL_SETTINGS } from "../../InterferometryLabConstants.js";
  *     the whole pattern.
  */
 
-import { BooleanProperty, DerivedProperty, NumberProperty, type TReadOnlyProperty } from "scenerystack/axon";
+import { BooleanProperty, DerivedProperty, Multilink, NumberProperty, type TReadOnlyProperty } from "scenerystack/axon";
 import type { TModel } from "scenerystack/joist";
 import { type FringeSpec, toFringeGroups } from "../../common/model/FringeSpec.js";
 import { opticalPathDifference, tiltWedgeNm } from "../../common/model/fringeIntensity.js";
 import { LightSourceModel } from "../../common/model/LightSourceModel.js";
-import { gasIndex, mediumOpticalPathDelta, uncompensatedDispersionOpd } from "../../common/model/refractiveIndex.js";
+import {
+  gasIndex,
+  mediumOpticalPathDelta,
+  uncompensatedDispersionOffsets,
+} from "../../common/model/refractiveIndex.js";
 import { spectrumVisibility } from "../../common/model/spectrum.js";
 import {
   BEAMSPLITTER_SUBSTRATE_NM,
@@ -81,7 +85,7 @@ export class MichelsonModel implements TModel {
 
   /**
    * Whether the compensator plate is in the beam. It matters only for broadband
-   * light: see {@link uncompensatedDispersionOpd}.
+   * light: see {@link uncompensatedDispersionOffsets}.
    */
   public readonly compensatorPlateProperty: BooleanProperty;
 
@@ -209,7 +213,8 @@ export class MichelsonModel implements TModel {
           spectrum.groups,
           compensated
             ? undefined
-            : (wavelengthNm) => uncompensatedDispersionOpd(wavelengthNm, spectrum.centerNm, BEAMSPLITTER_SUBSTRATE_NM),
+            : (wavelengthNm) =>
+                uncompensatedDispersionOffsets(wavelengthNm, spectrum.centerNm, BEAMSPLITTER_SUBSTRATE_NM),
         ),
         terms: {
           kind: "two-beam",
@@ -226,15 +231,23 @@ export class MichelsonModel implements TModel {
       [this.fringeSpecProperty],
       (spec) => spec.contrast * spectrumVisibility(spec.groups, opticalPathDifference(spec.geometry, 0, 0)),
     );
+
+    // The count is a path change divided by the wavelength, so it only means
+    // something within one source. A new source starts a new count; otherwise the
+    // number would jump although no fringe had passed.
+    Multilink.lazyMultilink([this.lightSource.sourceTypeProperty, this.lightSource.meanWavelengthProperty], () =>
+      this.resetFringeCount(),
+    );
   }
 
   /**
-   * Sets the arms equal, undoing everything the mirror controls have done. The
-   * quickest route to the white-light fringe, which is otherwise a needle in a
-   * micrometre-wide haystack.
+   * Moves the mirror to where the optical path difference is zero, cancelling the
+   * gas cell if it is in the beam. The quickest route to the white-light fringe,
+   * which is otherwise a needle in a micrometre-wide haystack.
    */
   public zeroTheArms(): void {
-    this.coarseOffsetProperty.value = 0;
+    // Halved because the light crosses the mirror's arm twice.
+    this.coarseOffsetProperty.value = 0 - this.gasCellOpdProperty.value / 2;
     this.fineOffsetProperty.value = 0;
   }
 

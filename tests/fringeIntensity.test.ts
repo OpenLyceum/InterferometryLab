@@ -9,10 +9,12 @@ import { describe, expect, it } from "vitest";
 import type { FringeGeometry, FringeSpec, MultiBeamTerms, TwoBeamTerms } from "../src/common/model/FringeSpec.js";
 import {
   airyIntensity,
+  airyMeanIntensity,
   airyPeakTransmission,
   axialCosine,
   coefficientOfFinesse,
   intensityProfile,
+  opdHalfRangeOverCell,
   opdSpread,
   opticalPathDifference,
   reflectiveFinesse,
@@ -255,5 +257,39 @@ describe("intensityProfile", () => {
   it("fills a caller-supplied buffer instead of allocating", () => {
     const buffer = new Float64Array(32);
     expect(intensityProfile(wedgeSpec(900), 32, buffer)).toBe(buffer);
+  });
+});
+
+describe("airyMeanIntensity", () => {
+  const terms: MultiBeamTerms = { kind: "multi-beam", reflectance: 0.99, absorptance: 0, extraPhaseRad: 0 };
+
+  it("is the average of the Airy function over the range", () => {
+    for (const [center, halfRange] of [
+      [200_000, 90],
+      [200_123, 20],
+      [200_260, 400],
+      [200_000, 0.3],
+    ] as const) {
+      const steps = 200_000;
+      let sum = 0;
+      for (let i = 0; i < steps; i++) {
+        sum += airyIntensity(center - halfRange + (2 * halfRange * (i + 0.5)) / steps, 589, terms, 1);
+      }
+      expect(airyMeanIntensity(center, halfRange, 589, terms, 1)).toBeCloseTo(sum / steps, 6);
+    }
+  });
+
+  it("reduces to the function itself over a vanishing range", () => {
+    expect(airyMeanIntensity(589 * 300 + 1, 0, 589, terms, 1)).toBe(airyIntensity(589 * 300 + 1, 589, terms, 1));
+  });
+});
+
+describe("opdHalfRangeOverCell", () => {
+  it("matches the change of path difference across a cell, for rings and for a wedge", () => {
+    const geometry: FringeGeometry = { ...flatGeometry, ringOpdNm: 200_000, tiltXNm: 900 };
+    const cellSize = 2 / 240;
+    const change =
+      opticalPathDifference(geometry, 0.7 + cellSize / 2, 0) - opticalPathDifference(geometry, 0.7 - cellSize / 2, 0);
+    expect(opdHalfRangeOverCell(geometry, 0.7, 0, cellSize)).toBeCloseTo(Math.abs(change) / 2, 3);
   });
 });

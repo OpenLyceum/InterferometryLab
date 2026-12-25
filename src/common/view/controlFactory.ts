@@ -66,11 +66,13 @@ export function createCheckbox(
  * @param label - visible label text
  * @param listener - called when the button fires
  * @param accessibleName - name announced by a screen reader
+ * @param accessibleHelpText - what the button does, where the name leaves it unclear
  */
 export function createPushButton(
   label: TReadOnlyProperty<string>,
   listener: () => void,
   accessibleName: TReadOnlyProperty<string>,
+  accessibleHelpText?: TReadOnlyProperty<string>,
 ): RectangularPushButton {
   return new RectangularPushButton({
     ...FLAT_RECTANGULAR_BUTTON_OPTIONS,
@@ -82,6 +84,7 @@ export function createPushButton(
     baseColor: InterferometryLabColors.controlSurfaceColorProperty,
     listener,
     accessibleName,
+    ...(accessibleHelpText && { accessibleHelpText }),
     xMargin: CONTROL_FACTORY_SETTINGS.CREATE_PUSH_BUTTON_X_MARGIN,
     yMargin: CONTROL_FACTORY_SETTINGS.CREATE_PUSH_BUTTON_Y_MARGIN,
   });
@@ -92,7 +95,7 @@ export function createPushButton(
  *
  * Both of the sim's time-evolving screens want the same thing: the ability to
  * stop what the clock is doing and then advance it in single frames — one
- * frame's worth of photons, or one three-hundredth of a cavity sweep. Neither
+ * frame's worth of photons, or a small part of a cavity sweep. Neither
  * screen wants a speed selector, because the step button already gives finer
  * control than a slow speed would.
  *
@@ -103,14 +106,17 @@ export function createPushButton(
  * @param isPlayingProperty - the clock's run state
  * @param stepOnce - advances the model by one frame while paused
  * @param accessibleHeading - names what the clock controls, for a screen reader
+ * @param accessibleParagraph - says what running it does, where the heading leaves it unclear
  */
 export function createTimeControl(
   isPlayingProperty: Property<boolean>,
   stepOnce: () => void,
   accessibleHeading: TReadOnlyProperty<string>,
+  accessibleParagraph?: TReadOnlyProperty<string>,
 ): TimeControlNode {
   return new TimeControlNode(isPlayingProperty, {
     accessibleHeading,
+    ...(accessibleParagraph && { accessibleParagraph }),
     playPauseStepButtonOptions: {
       ...FLAT_PLAY_PAUSE_STEP_BUTTON_OPTIONS,
       includeStepForwardButton: true,
@@ -133,14 +139,17 @@ export function createTimeControl(
  * @param title - visible label, e.g. "Tilt horizontal"
  * @param valueProperty - the µrad value this slider drives
  * @param accessibleName - name announced by a screen reader
+ * @param accessibleHelpText - what tilting the mirror does to the pattern
  */
 export function createTiltControl(
   title: TReadOnlyProperty<string>,
   valueProperty: PhetioProperty<number>,
   accessibleName: TReadOnlyProperty<string>,
+  accessibleHelpText: TReadOnlyProperty<string>,
 ): InterferometryLabNumberControl {
   return new InterferometryLabNumberControl(title, valueProperty, MIRROR_TILT_RANGE_URAD, {
     accessibleName,
+    accessibleHelpText,
     valuePattern: StringManager.getInstance().getUnitStrings().microradiansStringProperty,
     decimals: 0,
     delta: 1,

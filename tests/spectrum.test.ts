@@ -6,6 +6,8 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { buildSpectrum } from "../src/common/model/LightSourceModel.js";
+import { SourceType } from "../src/common/model/SourceType.js";
 import {
   coherenceLength,
   doubletVisibility,
@@ -141,6 +143,46 @@ describe("splitLine", () => {
       expect(group.bandwidthNm).toBeGreaterThan(0);
       expect(group.bandwidthNm).toBeLessThan(100);
     }
+  });
+});
+
+/**
+ * Fringe visibility of a Gaussian line by direct integration over wavelength,
+ * with no groups and no narrow-band approximation.
+ */
+function integratedVisibility(centerNm: number, fwhmNm: number, opdNm: number): number {
+  const sigma = fwhmToSigma(fwhmNm);
+  const steps = 4000;
+  let real = 0;
+  let imaginary = 0;
+  let total = 0;
+  for (let i = 0; i < steps; i++) {
+    const z = -5 + (10 * (i + 0.5)) / steps;
+    const weight = Math.exp(-0.5 * z * z);
+    const phase = (2 * Math.PI * opdNm) / (centerNm + z * sigma);
+    real += weight * Math.cos(phase);
+    imaginary += weight * Math.sin(phase);
+    total += weight;
+  }
+  return Math.hypot(real, imaginary) / total;
+}
+
+describe("a split filtered-lamp line", () => {
+  it("keeps the exact coherence envelope at every bandwidth", () => {
+    for (const centerNm of [500, 550, 600]) {
+      for (let bandwidthNm = 1; bandwidthNm <= 60; bandwidthNm += 1.5) {
+        const groups = buildSpectrum(SourceType.FILTERED_LAMP, centerNm, bandwidthNm).groups;
+        for (let fraction = 0; fraction <= 1.5; fraction += 0.1) {
+          const opdNm = fraction * coherenceLength(centerNm, bandwidthNm);
+          const error = spectrumVisibility(groups, opdNm) - integratedVisibility(centerNm, bandwidthNm, opdNm);
+          expect(Math.abs(error)).toBeLessThan(0.015);
+        }
+      }
+    }
+  });
+
+  it("is never split into so few groups that they beat like a doublet", () => {
+    expect(splitLine(550, 10, 2, 390, 710).length).toBeGreaterThanOrEqual(6);
   });
 });
 

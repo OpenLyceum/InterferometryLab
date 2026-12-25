@@ -88,6 +88,7 @@
     "reflectance": "Reflectancia de los espejos",
     "absorptance": "Absorción de los espejos",
     "spacing": "Separación de los espejos",
+    "fineSpacing": "Separación fina",
     "scanCavity": "Barrer la separación",
     "finesse": "Fineza",
     "freeSpectralRange": "Rango espectral libre",
@@ -97,6 +98,7 @@
     "sourceLines": "Fuente",
     "twinLine": "Añadir una segunda línea",
     "lineSeparation": "Separación de las líneas",
+    "resolutionLimit": "Mínima separación resoluble",
     "spectrum": "Espectro de transmisión",
     "resolved": "Las dos líneas están resueltas",
     "unresolved": "Las dos líneas no están resueltas"
@@ -104,7 +106,9 @@
   "a11y": {
     "common": {
       "intensityProfileFringes": "Un trazo de la intensidad por el centro del detector: {{count}} franjas brillantes, con un contraste de {{contrast}}.",
-      "intensityProfileFlat": "Un trazo de la intensidad por el centro del detector. Es plano: todo el campo está sobre una sola franja."
+      "intensityProfileFlat": "Un trazo de la intensidad por el centro del detector. Es plano: todo el campo está sobre una sola franja.",
+      "intensityProfileParallel": "Un trazo de la intensidad por el centro del detector. Es plano: las franjas son paralelas a esta línea.",
+      "intensityProfileNoFringes": "Un trazo de la intensidad por el centro del detector. Es plano: los haces no interfieren de forma visible a lo largo de él."
     },
     "michelson": {
       "screenSummary": {
@@ -124,12 +128,17 @@
         "bandwidth": "Ancho de banda de la fuente",
         "coarse": "Desplazamiento grueso del espejo móvil",
         "micrometer": "Micrómetro del espejo móvil",
+        "micrometerHelpText": "Mueve el mismo espejo unos nanómetros. Media longitud de onda de recorrido desplaza el patrón una franja.",
         "zeroTheArms": "Igualar los brazos",
+        "zeroTheArmsHelpText": "Lleva el espejo a donde la diferencia de camino óptico es cero, teniendo en cuenta la celda de gas.",
         "resetCount": "Reiniciar el conteo de franjas",
         "tiltHorizontal": "Inclinación del espejo fijo sobre el eje vertical",
         "tiltVertical": "Inclinación del espejo fijo sobre el eje horizontal",
+        "tiltHelpText": "Inclinar el espejo pone los dos haces en ángulo entre sí y extiende el patrón en franjas rectas.",
         "compensatorPlate": "Lámina compensadora en el haz",
+        "compensatorPlateHelpText": "Da a los dos brazos el mismo espesor de vidrio. Sin ella, las franjas de luz blanca se borran.",
         "insertCell": "Celda de gas en el haz",
+        "insertCellHelpText": "La luz cruza la celda dos veces. Cambia la presión y cuenta las franjas que pasan para medir el índice del gas.",
         "pressure": "Presión de la celda de gas"
       },
       "responses": {
@@ -155,16 +164,22 @@
         "wavelength": "Longitud de onda de la fuente",
         "bandwidth": "Ancho de banda de la fuente",
         "pathImbalance": "Desequilibrio de camino",
+        "pathImbalanceHelpText": "Alarga un brazo respecto al otro, lo que lleva la luz de un puerto al otro.",
         "tiltHorizontal": "Inclinación del espejo sobre el eje vertical",
         "tiltVertical": "Inclinación del espejo sobre el eje horizontal",
+        "tiltHelpText": "Inclinar el espejo pone los dos haces en ángulo entre sí y extiende el patrón en franjas rectas.",
         "insertSample": "Lámina de muestra en el haz",
         "thickness": "Espesor de la muestra",
         "index": "Índice de refracción de la muestra",
         "slideTilt": "Inclinación de la lámina de muestra",
+        "slideTiltHelpText": "Inclinar la lámina alarga el camino que la atraviesa, así que el camino óptico añadido cambia de forma continua.",
         "mode": "Modo del haz",
         "photonRate": "Tasa de emisión de fotones",
+        "photonEmission": "Emisión de fotones",
         "whichPath": "Marcador de camino",
-        "clearCounts": "Borrar los conteos de fotones"
+        "whichPathHelpText": "Registra qué camino sigue cada fotón. Los dos caminos se pueden distinguir, así que la interferencia desaparece.",
+        "clearCounts": "Borrar los conteos de fotones",
+        "clearCountsHelpText": "Los conteos también se borran cuando un ajuste cambia el patrón."
       },
       "responses": {
         "whichPathOn": "Marcador de camino activado; el patrón de interferencia desaparece.",
@@ -177,21 +192,34 @@
     "fabryPerot": {
       "screenSummary": {
         "playArea": "Un interferómetro de Fabry-Pérot. La luz entra en una cavidad entre dos espejos parcialmente reflectantes y rebota muchas veces antes de salir, de modo que muchos haces interfieren a la vez y los anillos transmitidos son mucho más finos que las franjas de dos haces.",
-        "controlArea": "El área de control tiene la longitud de onda de la fuente y una segunda línea opcional, la reflectancia, la absorción y la separación de los espejos de la cavidad, y un botón Reiniciar todo que devuelve la simulación a su estado inicial.",
+        "controlArea": "El área de control tiene la longitud de onda de la fuente y una segunda línea opcional, la reflectancia, la absorción, la separación y la separación fina de los espejos de la cavidad, un barrido de la separación que se puede pausar y avanzar paso a paso, y un botón Reiniciar todo que devuelve la simulación a su estado inicial.",
         "interactionHint": "Aumenta la reflectancia de los espejos y observa cómo los anillos anchos se estrechan hasta convertirse en picos finos."
       },
-      "currentDetails": "La reflectancia de los espejos es {{reflectance}}, lo que da una fineza de {{finesse}}. La separación de la cavidad es {{spacing}} y el rango espectral libre es {{freeSpectralRange}}. {{resolutionDetail}}",
+      "currentDetails": "La reflectancia de los espejos es {{reflectance}}, lo que da una fineza de {{finesse}} y una transmisión máxima de {{peakTransmission}}. La separación de la cavidad es {{spacing}} y el rango espectral libre es {{freeSpectralRange}}. {{patternDetail}} {{scanDetail}} {{resolutionDetail}}",
+      "brightCenterDetail": "El centro del detector es brillante. Número de anillos brillantes a su alrededor: {{rings}}.",
+      "darkCenterDetail": "El centro del detector es oscuro. Número de anillos brillantes a su alrededor: {{rings}}.",
+      "unlitDetail": "El detector está negro, porque los espejos reflejan o absorben toda la luz.",
+      "scanRunningDetail": "Se está barriendo la separación de los espejos.",
+      "scanPausedDetail": "El barrido está en pausa.",
       "resolvedDetail": "Las dos líneas de la fuente están resueltas.",
       "unresolvedDetail": "Las dos líneas de la fuente no están resueltas.",
       "singleLineDetail": "La fuente tiene una sola línea.",
+      "spectrum": "Una curva de la transmisión de la cavidad frente a la longitud de onda, de {{min}} a {{max}}. Sus picos alcanzan {{peak}}, tienen un ancho a media altura de {{width}} y se repiten cada {{spacing}}. En el centro de la curva, la longitud de onda de la fuente, la transmisión es de {{transmission}}.",
       "controls": {
         "wavelength": "Longitud de onda de la fuente",
         "twinLine": "Segunda línea de la fuente",
+        "twinLineHelpText": "Añade una línea de longitud de onda cercana a la primera, para comprobar si la cavidad puede separarlas.",
         "lineSeparation": "Separación entre las dos líneas de la fuente",
         "reflectance": "Reflectancia de los espejos",
+        "reflectanceHelpText": "Una reflectancia mayor da anillos y picos más estrechos.",
         "absorptance": "Absorción de los espejos",
+        "absorptanceHelpText": "La parte de la luz que se pierde en cada espejo. Atenúa los picos sin moverlos.",
         "spacing": "Separación de los espejos",
-        "scanCavity": "Barrer la separación de los espejos"
+        "spacingHelpText": "Una cavidad más ancha separa líneas más cercanas, pero su rango espectral libre es menor.",
+        "fineSpacing": "Ajuste fino de la separación de los espejos",
+        "fineSpacingHelpText": "Cambia la separación unos nanómetros, para sintonizar la cavidad en un pico de transmisión.",
+        "scanCavity": "Barrer la separación de los espejos",
+        "scanCavityHelpText": "Hace variar la separación en un sentido y en el otro, a lo largo de unos tres órdenes de interferencia. Pausa el barrido y avanza paso a paso para detenerte en un pico."
       },
       "responses": {
         "twinLineAdded": "Segunda línea añadida a la fuente.",

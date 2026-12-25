@@ -35,6 +35,7 @@ export class MichelsonGasCellPanel extends TitledPanel {
       michelson.insertCellStringProperty,
       a11y.insertCellStringProperty,
       {
+        accessibleHelpText: a11y.insertCellHelpTextStringProperty,
         accessibleContextResponseChecked: responses.gasCellInsertedStringProperty,
         accessibleContextResponseUnchecked: responses.gasCellRemovedStringProperty,
       },

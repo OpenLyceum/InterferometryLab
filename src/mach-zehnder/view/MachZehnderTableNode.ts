@@ -24,6 +24,7 @@ import {
   createMirrorNode,
   createSourceNode,
   createTableLabel,
+  rotationForReflection,
 } from "../../common/view/opticNodes.js";
 import { sourceColorProperty } from "../../common/view/sourceColor.js";
 import { StringManager } from "../../i18n/StringManager.js";
@@ -69,6 +70,10 @@ const SAMPLE = new Vector2(MACH_ZEHNDER_TABLE_NODE_SETTINGS.SAMPLE_X, MACH_ZEHND
 /** Width of the mirrors and plates, view pixels. */
 const OPTIC_WIDTH: number = MACH_ZEHNDER_TABLE_NODE_SETTINGS.OPTIC_WIDTH;
 
+/** Rotation of an optic at `at` that turns light arriving from `from` towards `to`. */
+const rotationAt = (from: Vector2, at: Vector2, to: Vector2): number =>
+  rotationForReflection(at.minus(from).normalized(), to.minus(at).normalized());
+
 export class MachZehnderTableNode extends Node {
   public constructor(model: MachZehnderModel, preferences: InterferometryLabPreferencesModel) {
     super();
@@ -107,19 +112,19 @@ export class MachZehnderTableNode extends Node {
     const source = createSourceNode(50, MACH_ZEHNDER_TABLE_NODE_SETTINGS.SOURCE_HEIGHT, beamColor);
     source.translation = SOURCE;
 
-    const splitterIn = createBeamSplitterNode(OPTIC_WIDTH + 8);
+    const splitterIn = createBeamSplitterNode(OPTIC_WIDTH + 8, rotationAt(SOURCE, SPLITTER_IN, MIRROR_UPPER));
     splitterIn.translation = SPLITTER_IN;
 
-    const splitterOut = createBeamSplitterNode(OPTIC_WIDTH + 8);
+    const splitterOut = createBeamSplitterNode(OPTIC_WIDTH + 8, rotationAt(MIRROR_UPPER, SPLITTER_OUT, DETECTOR_B));
     splitterOut.translation = SPLITTER_OUT;
 
     // Each mirror faces into the corner it turns the beam around.
     const mirrorUpper = createMirrorNode(OPTIC_WIDTH);
-    mirrorUpper.rotation = -Math.PI / 4;
+    mirrorUpper.rotation = rotationAt(SPLITTER_IN, MIRROR_UPPER, SPLITTER_OUT);
     mirrorUpper.translation = MIRROR_UPPER;
 
     const mirrorLower = createMirrorNode(OPTIC_WIDTH);
-    mirrorLower.rotation = (3 * Math.PI) / 4;
+    mirrorLower.rotation = rotationAt(SPLITTER_IN, MIRROR_LOWER, SPLITTER_OUT);
     mirrorLower.translation = MIRROR_LOWER;
 
     const sample = createGlassPlateNode(30, 10);

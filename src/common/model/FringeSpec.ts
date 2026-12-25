@@ -28,27 +28,40 @@ import type { SpectralGroup } from "./spectrum.js";
  * The offset exists because dispersion is real. Glass in one arm is worth a
  * different number of wavelengths to red light than to blue, so a single global
  * path difference cannot describe the instrument once uncompensated glass is in
- * it. Every group gets its own offset and the renderer adds it before working
- * out either the phase or the coherence envelope.
+ * it. Every group gets its own offsets, one for the phase and one for the
+ * coherence envelope: a wave's crests travel at c/n, but the envelope travels at
+ * the group velocity, and in dispersive glass the two differ.
  */
 export type FringeGroup = SpectralGroup & {
-  /** Extra optical path difference seen by this group alone, nm. */
+  /** Extra optical path difference that sets this group's phase, nm. */
   readonly opdOffsetNm: number;
+
+  /**
+   * Extra path difference that sets where this group's coherence envelope is
+   * centred, nm. Left out when it equals `opdOffsetNm`, as without dispersion.
+   */
+  readonly envelopeOffsetNm?: number;
+};
+
+/** The two path offsets a dispersive insert gives one colour, nm. */
+export type DispersiveOffsets = {
+  readonly opdOffsetNm: number;
+  readonly envelopeOffsetNm: number;
 };
 
 /**
  * Attaches per-colour path offsets to a source's spectrum.
  *
  * @param groups - the source's spectral groups
- * @param opdOffset - offset in nm for a given wavelength; defaults to none
+ * @param offsets - offsets for a given wavelength; defaults to none
  */
 export function toFringeGroups(
   groups: readonly SpectralGroup[],
-  opdOffset?: (wavelengthNm: number) => number,
+  offsets?: (wavelengthNm: number) => DispersiveOffsets,
 ): FringeGroup[] {
   return groups.map((group) => ({
     ...group,
-    opdOffsetNm: opdOffset ? opdOffset(group.wavelengthNm) : 0,
+    ...(offsets ? offsets(group.wavelengthNm) : { opdOffsetNm: 0 }),
   }));
 }
 
@@ -132,7 +145,7 @@ export type MultiBeamTerms = {
   readonly extraPhaseRad: number;
 };
 
-type InterferenceTerms = TwoBeamTerms | MultiBeamTerms;
+export type InterferenceTerms = TwoBeamTerms | MultiBeamTerms;
 
 /**
  * A complete description of the pattern on a detector: where the light is, what

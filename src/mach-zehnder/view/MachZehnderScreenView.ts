@@ -168,7 +168,7 @@ export class MachZehnderScreenView extends ScreenView {
     const timeControl = createTimeControl(
       model.timer.isPlayingProperty,
       () => model.stepOnce(),
-      a11y.modeStringProperty,
+      a11y.photonEmissionStringProperty,
     );
     timeControl.visibleProperty = isSinglePhotonProperty;
 

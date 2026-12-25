@@ -17,7 +17,7 @@ import { MICHELSON_MIRROR_PANEL_SETTINGS } from "../../InterferometryLabConstant
 import { DerivedProperty, UnitConversionProperty } from "scenerystack/axon";
 import { toFixed } from "scenerystack/dot";
 import { StringUtils } from "scenerystack/phetcommon";
-import { HBox } from "scenerystack/scenery";
+import { VBox } from "scenerystack/scenery";
 import { createPushButton } from "../../common/view/controlFactory.js";
 import { InterferometryLabNumberControl } from "../../common/view/InterferometryLabNumberControl.js";
 import { ReadoutBlock } from "../../common/view/ReadoutBlock.js";
@@ -62,6 +62,7 @@ export class MichelsonMirrorPanel extends TitledPanel {
       MICHELSON_FINE_RANGE_NM,
       {
         accessibleName: a11y.micrometerStringProperty,
+        accessibleHelpText: a11y.micrometerHelpTextStringProperty,
         valuePattern: units.nanometersStringProperty,
         decimals: 0,
         delta: 1,
@@ -78,6 +79,7 @@ export class MichelsonMirrorPanel extends TitledPanel {
         zeroButton.addAccessibleContextResponse(responses.armsZeroedStringProperty);
       },
       a11y.zeroTheArmsStringProperty,
+      a11y.zeroTheArmsHelpTextStringProperty,
     );
 
     const resetCountButton = createPushButton(
@@ -100,7 +102,10 @@ export class MichelsonMirrorPanel extends TitledPanel {
       { label: michelson.fringesCountedStringProperty, value: fringeCountTextProperty },
     ]);
 
-    const buttons = new HBox({
+    // Stacked: side by side, the French labels are wider than the panel and push
+    // the whole row of panels off the screen.
+    const buttons = new VBox({
+      align: "left",
       spacing: MICHELSON_MIRROR_PANEL_SETTINGS.BUTTONS_SPACING,
       children: [zeroButton, resetCountButton],
     });

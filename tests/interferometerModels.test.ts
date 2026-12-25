@@ -7,13 +7,21 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { intensityAt, reflectiveFinesse } from "../src/common/model/fringeIntensity.js";
+import {
+  intensityAt,
+  interferenceIntensity,
+  opdHalfRangeOverCell,
+  opticalPathDifference,
+  reflectiveFinesse,
+} from "../src/common/model/fringeIntensity.js";
 import { buildSpectrum } from "../src/common/model/LightSourceModel.js";
-import { gasIndex } from "../src/common/model/refractiveIndex.js";
+import { bk7GroupIndex, bk7Index, gasIndex } from "../src/common/model/refractiveIndex.js";
 import { SourceType } from "../src/common/model/SourceType.js";
-import { spectrumVisibility } from "../src/common/model/spectrum.js";
+import { fwhmToSigma, spectrumVisibility } from "../src/common/model/spectrum.js";
 import { FabryPerotModel } from "../src/fabry-perot/model/FabryPerotModel.js";
 import {
+  BEAMSPLITTER_SUBSTRATE_NM,
+  FRINGE_SAMPLES_MONOCHROMATIC,
   GAS_CELL_LENGTH_NM,
   HENE_WAVELENGTH_NM,
   MICHELSON_COARSE_RANGE_NM,
@@ -101,6 +109,31 @@ describe("MichelsonModel", () => {
     model.fineOffsetProperty.value = 900;
     model.zeroTheArms();
     expect(model.pathDifferenceProperty.value).toBeCloseTo(0, 10);
+  });
+
+  it("cancels the gas cell when zeroing the arms, so white-light fringes are there", () => {
+    const model = new MichelsonModel();
+    model.lightSource.sourceTypeProperty.value = SourceType.WHITE_LIGHT;
+    model.gasCellEnabledProperty.value = true;
+    for (const pressure of [0, STANDARD_PRESSURE_KPA, model.gasCellPressureProperty.range.max]) {
+      model.gasCellPressureProperty.value = pressure;
+      model.fineOffsetProperty.value = 700;
+      model.zeroTheArms();
+      expect(model.pathDifferenceProperty.value).toBeCloseTo(0, 6);
+      expect(model.visibilityProperty.value).toBeCloseTo(1, 6);
+    }
+  });
+
+  it("starts a new fringe count when the source changes", () => {
+    const model = new MichelsonModel();
+    model.fineOffsetProperty.value = 1000;
+    expect(model.fringeCountProperty.value).toBeGreaterThan(3);
+    model.lightSource.sourceTypeProperty.value = SourceType.BLUE_LASER;
+    expect(model.fringeCountProperty.value).toBe(0);
+
+    model.reset();
+    expect(model.countReferenceProperty.value).toBe(2 * model.coarseOffsetProperty.value);
+    expect(model.fringeCountProperty.value).toBe(0);
   });
 
   it("counts fringes from wherever the counter was last zeroed", () => {
@@ -203,6 +236,56 @@ describe("MichelsonModel", () => {
     expect(model.visibilityProperty.value).toBeCloseTo(1, 10);
   });
 
+  it("matches direct integration for an uncompensated filtered lamp", () => {
+    const glassNm = 2 * BEAMSPLITTER_SUBSTRATE_NM;
+    const centerNm = 550;
+
+    /** Strongest fringes anywhere, integrating over the line with no groups. */
+    const strongestVisibility = (bandwidthNm: number): number => {
+      const sigma = fwhmToSigma(bandwidthNm);
+      const steps = 2000;
+      let real = 0;
+      let imaginary = 0;
+      let total = 0;
+      for (let i = 0; i < steps; i++) {
+        const z = -5 + (10 * (i + 0.5)) / steps;
+        const wavelengthNm = centerNm + z * sigma;
+        const weight = Math.exp(-0.5 * z * z);
+        // The mirror cancels the group delay at the centre of the line.
+        const phase = (2 * Math.PI * glassNm * (bk7Index(wavelengthNm) - bk7GroupIndex(centerNm))) / wavelengthNm;
+        real += weight * Math.cos(phase);
+        imaginary += weight * Math.sin(phase);
+        total += weight;
+      }
+      return Math.hypot(real, imaginary) / total;
+    };
+
+    const model = new MichelsonModel();
+    model.lightSource.sourceTypeProperty.value = SourceType.FILTERED_LAMP;
+    model.lightSource.filterWavelengthProperty.value = centerNm;
+    model.compensatorPlateProperty.value = false;
+    model.zeroTheArms();
+
+    let previous = 1;
+    for (const bandwidthNm of [2, 3, 3.5, 5, 5.5, 7, 10, 10.5, 15, 20, 30]) {
+      model.lightSource.filterBandwidthProperty.value = bandwidthNm;
+      const visibility = model.visibilityProperty.value;
+      expect(Math.abs(visibility - strongestVisibility(bandwidthNm))).toBeLessThan(0.03);
+      // A wider band never brings fringes back.
+      expect(visibility).toBeLessThan(previous + 0.005);
+      previous = visibility;
+    }
+  });
+
+  it("shows a laser the same pattern with or without the compensator", () => {
+    const model = new MichelsonModel();
+    const scratch = new Float64Array(1);
+    const sample = (): number => intensityAt(model.fringeSpecProperty.value, 0.3, 0.1, scratch);
+    const compensated = sample();
+    model.compensatorPlateProperty.value = false;
+    expect(sample()).toBeCloseTo(compensated, 5);
+  });
+
   it("restores every control on reset", () => {
     const model = new MichelsonModel();
     const before = {
@@ -246,6 +329,25 @@ describe("MachZehnderModel", () => {
       const total = model.portAFractionProperty.value + model.portBFractionProperty.value;
       expect(total).toBeCloseTo(1, 6);
     }
+  });
+
+  it("averages white light over a tilted field as well as a two-dimensional grid does", () => {
+    const model = new MachZehnderModel();
+    model.lightSource.sourceTypeProperty.value = SourceType.WHITE_LIGHT;
+    model.pathImbalanceProperty.value = 150;
+    model.tiltHorizontalProperty.value = 90;
+    model.tiltVerticalProperty.value = -40;
+
+    const spec = model.portASpecProperty.value;
+    const scratch = new Float64Array(spec.groups.length);
+    const count = 300;
+    let sum = 0;
+    for (let iy = 0; iy < count; iy++) {
+      for (let ix = 0; ix < count; ix++) {
+        sum += intensityAt(spec, (2 * (ix + 0.5)) / count - 1, (2 * (iy + 0.5)) / count - 1, scratch);
+      }
+    }
+    expect(model.portAFractionProperty.value).toBeCloseTo(sum / count ** 2, 3);
   });
 
   it("averages rapid blue-laser fringes without aliasing them into a dark port", () => {
@@ -383,6 +485,45 @@ describe("MachZehnderModel", () => {
     expect(model.visibilityProperty.value).toBe(0);
   });
 
+  it("starts a new photon record whenever the pattern changes", () => {
+    const model = new MachZehnderModel();
+    model.beamModeProperty.value = BeamMode.SINGLE_PHOTON;
+
+    const changes: (() => void)[] = [
+      () => model.whichPathProperty.toggle(),
+      () => {
+        model.tiltHorizontalProperty.value = 50;
+      },
+      () => {
+        model.pathImbalanceProperty.value = 200;
+      },
+      () => {
+        model.sampleEnabledProperty.value = true;
+      },
+      () => {
+        model.lightSource.sourceTypeProperty.value = SourceType.GREEN_LASER;
+      },
+    ];
+    for (const change of changes) {
+      model.step(1);
+      expect(model.marksA.length + model.marksB.length).toBeGreaterThan(0);
+      change();
+      expect(model.photonsEmittedProperty.value).toBe(0);
+      expect(model.countsAProperty.value + model.countsBProperty.value).toBe(0);
+      expect(model.marksA.length + model.marksB.length).toBe(0);
+    }
+  });
+
+  it("keeps the photon record when only the emission rate or the clock changes", () => {
+    const model = new MachZehnderModel();
+    model.beamModeProperty.value = BeamMode.SINGLE_PHOTON;
+    model.step(1);
+    const emitted = model.photonsEmittedProperty.value;
+    model.photonRateProperty.value = 50;
+    model.timer.isPlayingProperty.value = false;
+    expect(model.photonsEmittedProperty.value).toBe(emitted);
+  });
+
   it("clears the counts and the accumulated marks", () => {
     const model = new MachZehnderModel();
     model.beamModeProperty.value = BeamMode.SINGLE_PHOTON;
@@ -490,6 +631,119 @@ describe("FabryPerotModel", () => {
     model.stepOnce();
     expect(model.scanOffsetProperty.value).not.toBe(before);
     expect(model.timer.isPlayingProperty.value).toBe(false);
+  });
+
+  it("never steps over a transmission peak, however sharp", () => {
+    for (const reflectance of [0.5, 0.85, 0.95, 0.99]) {
+      const model = new FabryPerotModel();
+      model.reflectanceProperty.value = reflectance;
+      // Start a quarter of an order below the next resonance, where the sweep is fastest.
+      model.spacingProperty.value += model.wavelengthProperty.value * 0.375;
+      let best = 0;
+      for (let press = 0; press < 2000; press++) {
+        model.stepOnce();
+        best = Math.max(best, model.transmissionAt(model.wavelengthProperty.value));
+        if (model.scanOffsetProperty.value > model.wavelengthProperty.value * 0.25) {
+          break;
+        }
+      }
+      expect(best).toBeGreaterThan(0.85);
+    }
+  });
+
+  it("can be tuned onto a peak with the fine spacing control", () => {
+    const model = new FabryPerotModel();
+    model.reflectanceProperty.value = 0.99;
+    model.spacingProperty.value = 100 * NM_PER_UM;
+    const resonanceNm = (Math.ceil(model.orderProperty.value) * model.wavelengthProperty.value) / 2;
+    const neededNm = resonanceNm - model.spacingProperty.value;
+    expect(model.fineSpacingProperty.range.contains(neededNm)).toBe(true);
+    // To the nearest tenth of a nanometre, the finest step the control takes.
+    model.fineSpacingProperty.value = Math.round(neededNm * 10) / 10;
+    expect(model.transmissionAt(model.wavelengthProperty.value)).toBeGreaterThan(0.95);
+
+    model.reset();
+    expect(model.fineSpacingProperty.value).toBe(0);
+  });
+
+  it("draws every peak of the transmission curve at its full height", () => {
+    for (const reflectance of [0.85, 0.98, 0.99]) {
+      const model = new FabryPerotModel();
+      model.reflectanceProperty.value = reflectance;
+      const centerNm = model.wavelengthProperty.value;
+      const fsrNm = model.freeSpectralRangeProperty.value;
+      const curve = model.transmissionCurve(centerNm, 1.1 * fsrNm, 700);
+
+      expect(curve.every((sample, i) => i === 0 || sample.wavelengthNm >= (curve[i - 1]?.wavelengthNm ?? 0))).toBe(
+        true,
+      );
+      for (const peak of [-1, 0, 1]) {
+        const nearby = curve.filter((sample) => Math.abs(sample.wavelengthNm - centerNm - peak * fsrNm) < 0.1 * fsrNm);
+        expect(Math.max(...nearby.map((sample) => sample.transmission))).toBeCloseTo(1, 6);
+      }
+    }
+  });
+
+  it("draws rings of even brightness all the way round at the highest reflectance", () => {
+    for (const spacingUm of [100, 200]) {
+      const model = new FabryPerotModel();
+      model.reflectanceProperty.value = 0.99;
+      model.spacingProperty.value = spacingUm * NM_PER_UM;
+      const { geometry, terms, groups } = model.fringeSpecProperty.value;
+      const wavelengthNm = groups[0]?.wavelengthNm ?? 0;
+      const cellSize = 2 / FRINGE_SAMPLES_MONOCHROMATIC;
+
+      // Follow the bright ring nearest ρ = 0.9 and take the brightest cell
+      // around each point of it, as the renderer samples them.
+      const edgeOrder = Math.round(opticalPathDifference(geometry, 0.9, 0) / wavelengthNm);
+      const cosine = (edgeOrder * wavelengthNm) / geometry.ringOpdNm;
+      const radius = Math.sqrt(1 / cosine ** 2 - 1) / geometry.apertureTanTheta;
+
+      const brightness: number[] = [];
+      for (let degrees = 0; degrees < 360; degrees++) {
+        const angle = (degrees * Math.PI) / 180;
+        const cellX = Math.floor((radius * Math.cos(angle) + 1) / cellSize);
+        const cellY = Math.floor((radius * Math.sin(angle) + 1) / cellSize);
+        let brightest = 0;
+        for (const dx of [-1, 0, 1]) {
+          for (const dy of [-1, 0, 1]) {
+            const u = (cellX + dx + 0.5) * cellSize - 1;
+            const v = (cellY + dy + 0.5) * cellSize - 1;
+            const halfRange = opdHalfRangeOverCell(geometry, u, v, cellSize);
+            const opdNm = opticalPathDifference(geometry, u, v);
+            brightest = Math.max(brightest, interferenceIntensity(opdNm, halfRange, wavelengthNm, terms, 1));
+          }
+        }
+        brightness.push(brightest);
+      }
+      const mean = brightness.reduce((sum, value) => sum + value, 0) / brightness.length;
+      expect(Math.min(...brightness)).toBeGreaterThan(0.75 * mean);
+      expect(Math.max(...brightness)).toBeLessThan(1.25 * mean);
+    }
+  });
+
+  it("brightens only rings too narrow to show, and never hides absorption", () => {
+    const model = new FabryPerotModel();
+    expect(model.fringeSpecProperty.value.exposure).toBe(1);
+    model.reflectanceProperty.value = 0.98;
+    const exposure = model.fringeSpecProperty.value.exposure;
+    expect(exposure).toBeGreaterThan(1);
+    model.absorptanceProperty.value = 0.01;
+    expect(model.fringeSpecProperty.value.exposure).toBe(exposure);
+  });
+
+  it("describes the rings: centre, count and darkness", () => {
+    const model = new FabryPerotModel();
+    // 340 orders at the centre and 333.4 at the edge: rings for 339 down to 334.
+    expect(model.ringPatternProperty.value).toEqual({ isLit: true, isCenterBright: true, ringCount: 6 });
+
+    model.fineSpacingProperty.value = model.wavelengthProperty.value / 4;
+    expect(model.ringPatternProperty.value.isCenterBright).toBe(false);
+    expect(model.ringPatternProperty.value.ringCount).toBe(7);
+
+    model.reflectanceProperty.value = 0.99;
+    model.absorptanceProperty.value = 0.05;
+    expect(model.ringPatternProperty.value.isLit).toBe(false);
   });
 
   it("sweeps the spacing by about a wavelength while scanning", () => {

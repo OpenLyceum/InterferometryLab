@@ -9,8 +9,10 @@
  * nanometres of vacuum is this piece of glass or gas worth?
  */
 
+import { roundSymmetric } from "scenerystack/dot";
 import { AIR_INDEX_STP, STANDARD_PRESSURE_KPA, STANDARD_TEMPERATURE_K } from "../../InterferometryLabConstants.js";
 import InterferometryLabNamespace from "../../InterferometryLabNamespace.js";
+import type { DispersiveOffsets } from "./FringeSpec.js";
 
 /**
  * Sellmeier coefficients for Schott N-BK7, the standard borosilicate crown used
@@ -41,6 +43,24 @@ export function bk7Index(wavelengthNm: number): number {
     nSquared += (term.b * um2) / (um2 - term.c);
   }
   return Math.sqrt(nSquared);
+}
+
+/**
+ * Group index of N-BK7 at the given wavelength, n_g = n − λ dn/dλ, differentiated
+ * from the Sellmeier equation. A short wave train — and so the envelope of a
+ * broadband source's fringes — crosses the glass at c/n_g rather than c/n.
+ *
+ * @param wavelengthNm - vacuum wavelength, nm
+ * @internal Exported for unit tests; not part of the application API.
+ */
+export function bk7GroupIndex(wavelengthNm: number): number {
+  const um2 = (wavelengthNm / 1000) ** 2;
+  let slope = 0;
+  for (const term of BK7_TERMS) {
+    slope += (term.b * term.c * um2) / (um2 - term.c) ** 2;
+  }
+  const index = bk7Index(wavelengthNm);
+  return index + slope / index;
 }
 
 /**
@@ -97,33 +117,49 @@ export function mediumOpticalPathDelta(lengthNm: number, index: number): number 
 }
 
 /**
- * Dispersive optical path difference left over when a Michelson's beam splitter
- * substrate is *not* compensated.
+ * Path offsets left over when a Michelson's beam splitter substrate is *not*
+ * compensated.
  *
- * One arm crosses the splitter substrate twice more than the other. The
- * achromatic part of that extra glass is absorbed into where the movable
- * mirror's zero sits — that is exactly what a real operator does when finding
- * the white-light fringe. What cannot be dialled out is the dispersion: n varies
- * across the source's band, so different colours reach zero OPD at different
- * mirror positions and the white-light fringe never forms. Inserting the
- * compensator plate puts identical glass in the other arm and cancels it.
+ * One arm crosses the splitter substrate twice more than the other. Most of that
+ * extra glass is absorbed into where the movable mirror's zero sits: an operator
+ * moves the mirror until the fringes are strongest, which cancels the glass's
+ * *group* delay at the source's central wavelength, and then calls the bright
+ * fringe there zero. What cannot be dialled out is the dispersion. The group
+ * delay varies across the source's band, so different colours have their fringes
+ * at different mirror positions, and a broad enough band shows none at all.
+ * Inserting the compensator plate puts identical glass in the other arm and
+ * cancels it.
+ *
+ * At the reference wavelength the phase offset is a whole number of wavelengths,
+ * so a single-line source shows the same pattern with or without the plate.
  *
  * @param wavelengthNm - wavelength of the group being evaluated, nm
- * @param referenceNm - the source's mean wavelength, nm (zero by definition here)
+ * @param referenceNm - the source's central wavelength, nm
  * @param substrateThicknessNm - beam splitter substrate thickness, nm
  */
-export function uncompensatedDispersionOpd(
+export function uncompensatedDispersionOffsets(
   wavelengthNm: number,
   referenceNm: number,
   substrateThicknessNm: number,
-): number {
-  return 2 * substrateThicknessNm * (bk7Index(wavelengthNm) - bk7Index(referenceNm));
+): DispersiveOffsets {
+  const glassNm = 2 * substrateThicknessNm;
+  const referenceGroupIndex = bk7GroupIndex(referenceNm);
+
+  // Distance from the strongest-fringe position to the nearest bright fringe.
+  const referencePhaseOpdNm = glassNm * (bk7Index(referenceNm) - referenceGroupIndex);
+  const zeroShiftNm = referencePhaseOpdNm - referenceNm * roundSymmetric(referencePhaseOpdNm / referenceNm);
+
+  return {
+    opdOffsetNm: glassNm * (bk7Index(wavelengthNm) - referenceGroupIndex) - zeroShiftNm,
+    envelopeOffsetNm: glassNm * (bk7GroupIndex(wavelengthNm) - referenceGroupIndex) - zeroShiftNm,
+  };
 }
 
 InterferometryLabNamespace.register("refractiveIndex", {
   bk7Index,
+  bk7GroupIndex,
   gasIndex,
   plateOpticalPathDelta,
   mediumOpticalPathDelta,
-  uncompensatedDispersionOpd,
+  uncompensatedDispersionOffsets,
 });

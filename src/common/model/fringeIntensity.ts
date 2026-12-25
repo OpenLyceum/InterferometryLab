@@ -9,12 +9,19 @@
  * unit tests exercise exactly the code the screen runs.
  */
 
-import { BEAM_HALF_WIDTH_NM, RAD_PER_URAD } from "../../InterferometryLabConstants.js";
+import { BEAM_HALF_WIDTH_NM, FRINGE_INTENSITY_SETTINGS, RAD_PER_URAD } from "../../InterferometryLabConstants.js";
 import InterferometryLabNamespace from "../../InterferometryLabNamespace.js";
-import type { FringeGeometry, FringeSpec, MultiBeamTerms, TwoBeamTerms } from "./FringeSpec.js";
+import type { FringeGeometry, FringeSpec, InterferenceTerms, MultiBeamTerms, TwoBeamTerms } from "./FringeSpec.js";
 import { lineVisibility } from "./spectrum.js";
 
 const TWO_PI = 2 * Math.PI;
+
+/**
+ * Half-range of phase (radians) below which the Airy function is flat enough to
+ * sample rather than average: a small fraction of the sharpest peak, and still
+ * wide enough for the integral over it to keep its precision.
+ */
+const MIN_AVERAGED_HALF_RANGE_RAD: number = FRINGE_INTENSITY_SETTINGS.MIN_AVERAGED_HALF_RANGE_RAD;
 
 /**
  * cos θ for the ray reaching detector point (u, v), where θ is measured from the
@@ -39,6 +46,23 @@ export function opticalPathDifference(geometry: FringeGeometry, u: number, v: nu
     geometry.tiltYNm * v +
     geometry.constantOpdNm
   );
+}
+
+/**
+ * How far (nm) the path difference strays either side of its central value within
+ * one square cell of a sample grid: the gradient of
+ * {@link opticalPathDifference} times half the cell's width.
+ *
+ * @param cellSize - width of the cell in detector coordinates
+ */
+export function opdHalfRangeOverCell(geometry: FringeGeometry, u: number, v: number, cellSize: number): number {
+  const cosine = axialCosine(geometry, u, v);
+  const ringSlope =
+    -geometry.ringOpdNm * geometry.apertureTanTheta * geometry.apertureTanTheta * cosine * cosine * cosine;
+  const slopeU = ringSlope * u + geometry.tiltXNm;
+  const slopeV = ringSlope * v + geometry.tiltYNm;
+  // Not Math.hypot, which is several times slower and runs once per pixel here.
+  return (Math.sqrt(slopeU * slopeU + slopeV * slopeV) * cellSize) / 2;
 }
 
 /**
@@ -166,6 +190,77 @@ export function airyIntensity(opdNm: number, wavelengthNm: number, terms: MultiB
 }
 
 /**
+ * Intensity for either kind of interference. Multi-beam rings are averaged over
+ * `opdHalfRangeNm` either side of the path difference; two-beam fringes are
+ * always wide enough to sample.
+ */
+export function interferenceIntensity(
+  opdNm: number,
+  opdHalfRangeNm: number,
+  wavelengthNm: number,
+  terms: InterferenceTerms,
+  visibility: number,
+): number {
+  return terms.kind === "two-beam"
+    ? twoBeamIntensity(opdNm, wavelengthNm, terms, visibility)
+    : airyMeanIntensity(opdNm, opdHalfRangeNm, wavelengthNm, terms, visibility);
+}
+
+/**
+ * ∫ dx / (1 + F sin²x) from `center − halfRange` to `center + halfRange`, with
+ * `root` = √(1 + F).
+ *
+ * The antiderivative is the angle of the vector (cos x, root·sin x), over `root`.
+ * Taking the angle between the vectors at the two ends directly, from their cross
+ * and dot products, needs one arctangent instead of two tangents and two
+ * arctangents, which matters in the renderer's inner loop.
+ */
+function airyIntegral(center: number, halfRange: number, root: number): number {
+  // Every π of range adds exactly π to the angle; what is left is a principal value.
+  const wholePeriods = Math.floor((2 * halfRange) / Math.PI);
+  const width = 2 * halfRange - wholePeriods * Math.PI;
+  const cosWidth = Math.cos(width);
+  const cosTwiceCenter = Math.cos(2 * center - wholePeriods * Math.PI);
+  const cross = root * Math.sin(width);
+  const dot = (cosWidth + cosTwiceCenter + root * root * (cosWidth - cosTwiceCenter)) / 2;
+  return (wholePeriods * Math.PI + Math.atan2(cross, dot)) / root;
+}
+
+/**
+ * Mean of {@link airyIntensity} over a range of path difference.
+ *
+ * At high finesse a ring can be far narrower than one cell of the renderer's
+ * grid, so a single sample at the cell's centre usually misses it and the ring
+ * breaks into dots. The Airy function has a closed-form integral, so the cell's
+ * true average costs no extra samples: a ring too narrow to resolve comes out
+ * dimmer but unbroken.
+ *
+ * @param opdNm - round-trip optical path difference at the centre of the range, nm
+ * @param opdHalfRangeNm - how far the range extends either side of it, nm
+ * @param wavelengthNm - wavelength of the spectral group, nm
+ * @param terms - mirror reflectance, absorptance and any fixed phase offset
+ * @param contrast - fringe contrast, 0–1
+ */
+export function airyMeanIntensity(
+  opdNm: number,
+  opdHalfRangeNm: number,
+  wavelengthNm: number,
+  terms: MultiBeamTerms,
+  contrast: number,
+): number {
+  const halfRange = (Math.PI * opdHalfRangeNm) / wavelengthNm;
+  if (halfRange < MIN_AVERAGED_HALF_RANGE_RAD) {
+    return airyIntensity(opdNm, wavelengthNm, terms, contrast);
+  }
+  const center = (Math.PI * opdNm) / wavelengthNm + terms.extraPhaseRad / 2;
+  const root = Math.sqrt(1 + coefficientOfFinesse(terms.reflectance));
+  const peak = airyPeakTransmission(terms.reflectance, terms.absorptance);
+  const airy = (peak * airyIntegral(center, halfRange, root)) / (2 * halfRange);
+  const mean = peak / root;
+  return mean + contrast * (airy - mean);
+}
+
+/**
  * Total intensity at detector point (u, v), summed over the source's spectral
  * groups. Returns the per-group intensities through `out` so the caller can
  * weight them by colour; the return value is the total.
@@ -177,18 +272,26 @@ export function airyIntensity(opdNm: number, wavelengthNm: number, terms: MultiB
  *              group's weighted intensity
  */
 export function intensityAt(spec: FringeSpec, u: number, v: number, out: Float64Array): number {
-  const opdNm = opticalPathDifference(spec.geometry, u, v);
+  return intensityAtOpd(spec, opticalPathDifference(spec.geometry, u, v), out);
+}
+
+/**
+ * Total intensity wherever the path difference is `opdNm`. Position on the
+ * detector matters only through the path difference, so an average over the
+ * detector can be taken over this one variable instead of two.
+ *
+ * @param out - filled as by {@link intensityAt}
+ */
+export function intensityAtOpd(spec: FringeSpec, opdNm: number, out: Float64Array): number {
   const terms = spec.terms;
   let total = 0;
   let index = 0;
 
   for (const group of spec.groups) {
     const groupOpdNm = opdNm + group.opdOffsetNm;
-    const visibility = spec.contrast * lineVisibility(groupOpdNm, group.wavelengthNm, group.bandwidthNm);
-    const intensity =
-      terms.kind === "two-beam"
-        ? twoBeamIntensity(groupOpdNm, group.wavelengthNm, terms, visibility)
-        : airyIntensity(groupOpdNm, group.wavelengthNm, terms, visibility);
+    const envelopeOpdNm = opdNm + (group.envelopeOffsetNm ?? group.opdOffsetNm);
+    const visibility = spec.contrast * lineVisibility(envelopeOpdNm, group.wavelengthNm, group.bandwidthNm);
+    const intensity = interferenceIntensity(groupOpdNm, 0, group.wavelengthNm, terms, visibility);
 
     const weighted = intensity * group.weight * spec.exposure;
     out[index++] = weighted;
@@ -239,6 +342,7 @@ export function intensityProfile(spec: FringeSpec, sampleCount: number, out?: Fl
 InterferometryLabNamespace.register("fringeIntensity", {
   axialCosine,
   opticalPathDifference,
+  opdHalfRangeOverCell,
   tiltWedgeNm,
   opdSpread,
   twoBeamIntensity,
@@ -246,7 +350,10 @@ InterferometryLabNamespace.register("fringeIntensity", {
   coefficientOfFinesse,
   reflectiveFinesse,
   airyIntensity,
+  airyMeanIntensity,
+  interferenceIntensity,
   intensityAt,
+  intensityAtOpd,
   axialIntensity,
   intensityProfile,
 });

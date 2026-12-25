@@ -47,6 +47,7 @@ export class FabryPerotSourcePanel extends TitledPanel {
       fabryPerot.twinLineStringProperty,
       a11y.twinLineStringProperty,
       {
+        accessibleHelpText: a11y.twinLineHelpTextStringProperty,
         accessibleContextResponseChecked: responses.twinLineAddedStringProperty,
         accessibleContextResponseUnchecked: responses.twinLineRemovedStringProperty,
       },

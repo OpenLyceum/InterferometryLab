@@ -16,14 +16,28 @@ import { TRANSMISSION_SPECTRUM_NODE_SETTINGS } from "../../InterferometryLabCons
 import { DerivedProperty, Multilink, type TReadOnlyProperty, type UnknownMultilink } from "scenerystack/axon";
 import { ChartRectangle, ChartTransform, LinePlot } from "scenerystack/bamboo";
 import { Bounds2, Range, Vector2 } from "scenerystack/dot";
+import { StringUtils } from "scenerystack/phetcommon";
 import { Line, Node, Text, VBox } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
+import {
+  createAxisText,
+  createHorizontalAxisRow,
+  createValueLabels,
+  VALUE_LABEL_GUTTER,
+} from "../../common/view/chartAxes.js";
+import {
+  formatLength,
+  lengthProperty,
+  lengthStringProperties,
+  percentProperty,
+  unitProperty,
+} from "../../common/view/formatters.js";
 import InterferometryLabColors from "../../InterferometryLabColors.js";
 import { LABEL_FONT_SIZE, PANEL_CORNER_RADIUS, PM_PER_NM } from "../../InterferometryLabConstants.js";
 import { StringManager } from "../../i18n/StringManager.js";
 import type { FabryPerotModel } from "../model/FabryPerotModel.js";
 
-/** Number of points the transmission curve is sampled at. */
+/** Points in the even grid under the transmission curve; each peak gets more. */
 const SAMPLE_COUNT: number = TRANSMISSION_SPECTRUM_NODE_SETTINGS.SAMPLE_COUNT;
 
 /** How many free spectral ranges the plot spans with a single source line. */
@@ -46,12 +60,20 @@ export class TransmissionSpectrumNode extends VBox {
   private readonly multilink: UnknownMultilink;
   private readonly resolutionProperty: TReadOnlyProperty<string>;
 
+  /** Half-width of the plotted band, nm. */
+  private readonly halfSpanProperty: TReadOnlyProperty<number>;
+
+  /** The screen-reader description, and the Properties feeding it that link the model. */
+  private readonly description: ReturnType<typeof describeSpectrum>;
+
   public constructor(model: FabryPerotModel, options: TransmissionSpectrumNodeOptions) {
     const strings = StringManager.getInstance();
     const fabryPerot = strings.getFabryPerotStrings();
 
+    const plotWidth = options.width - VALUE_LABEL_GUTTER;
+
     const chartTransform = new ChartTransform({
-      viewWidth: options.width,
+      viewWidth: plotWidth,
       viewHeight: options.height,
       modelXRange: new Range(-1, 1),
       modelYRange: new Range(0, TRANSMISSION_SPECTRUM_NODE_SETTINGS.CHART_TRANSFORM_RANGE_MAX),
@@ -78,37 +100,31 @@ export class TransmissionSpectrumNode extends VBox {
       clipArea: chartRectangle.getShape(),
     });
 
+    const halfSpanProperty = createHalfSpanProperty(model);
+    const minText = createAxisText("");
+    const maxText = createAxisText("");
+
     /**
      * Redraws the curve and the markers.
      *
-     * The horizontal axis is measured in free spectral ranges away from the
-     * source's central wavelength rather than in nanometres. The interesting
-     * comparison is always "how wide is a peak next to the gap between peaks",
-     * and that is a ratio; plotting it in absolute nanometres would make the
-     * whole picture rescale every time the spacing changed.
+     * The horizontal axis is wavelength, but how much of it is shown follows the
+     * free spectral range. The interesting comparison is always "how wide is a
+     * peak next to the gap between peaks", and that is a ratio; at a fixed scale
+     * the peaks would crowd together or run off the plot whenever the spacing
+     * changed. The wavelengths at the two ends are printed under the chart.
      */
     const update = (): void => {
       const centerNm = model.wavelengthProperty.value;
-      const fsrNm = model.freeSpectralRangeProperty.value;
-      const fullSpanNm = (SPAN_IN_FSR * fsrNm) / 2;
+      const halfSpanNm = halfSpanProperty.value;
 
-      // Zoomed in on the pair when there is one, but never wider than the free
-      // spectral range — beyond that the neighbouring order wraps into view and
-      // the picture stops meaning anything.
-      const separationNm = model.lineSeparationProperty.value / PM_PER_NM;
-      const limitNm = model.resolutionLimitProperty.value / PM_PER_NM;
-      const halfSpanNm = model.twinLineProperty.value
-        ? Math.min(fullSpanNm, (TWIN_LINE_SPAN_FACTOR * Math.max(separationNm, limitNm)) / 2)
-        : fullSpanNm;
+      minText.string = formatLength(centerNm - halfSpanNm, TRANSMISSION_SPECTRUM_NODE_SETTINGS.AXIS_DECIMALS);
+      maxText.string = formatLength(centerNm + halfSpanNm, TRANSMISSION_SPECTRUM_NODE_SETTINGS.AXIS_DECIMALS);
 
-      const points: Vector2[] = [];
-      for (let i = 0; i < SAMPLE_COUNT; i++) {
-        const fraction = i / (SAMPLE_COUNT - 1);
-        const wavelengthNm = centerNm - halfSpanNm + 2 * halfSpanNm * fraction;
-        const x = (wavelengthNm - centerNm) / halfSpanNm;
-        points.push(new Vector2(x, model.transmissionAt(wavelengthNm)));
-      }
-      curve.setDataSet(points);
+      curve.setDataSet(
+        model
+          .transmissionCurve(centerNm, halfSpanNm, SAMPLE_COUNT)
+          .map((sample) => new Vector2((sample.wavelengthNm - centerNm) / halfSpanNm, sample.transmission)),
+      );
 
       lineMarkers.children = model.linesProperty.value.map((group) => {
         const x = (group.wavelengthNm - centerNm) / halfSpanNm;
@@ -125,13 +141,13 @@ export class TransmissionSpectrumNode extends VBox {
     };
 
     const multilink = Multilink.multilinkAny(
-      [model.fringeSpecProperty, model.freeSpectralRangeProperty, model.resolutionLimitProperty],
+      [model.fringeSpecProperty, halfSpanProperty, ...lengthStringProperties()],
       update,
     );
 
     const chart = new Node({
-      children: [chartRectangle, clipped],
-      localBounds: new Bounds2(0, 0, options.width, options.height),
+      children: [chartRectangle, clipped, createValueLabels(chartTransform, [0, 1])],
+      localBounds: new Bounds2(-VALUE_LABEL_GUTTER, 0, plotWidth, options.height),
     });
 
     const title = new Text(fabryPerot.spectrumStringProperty, {
@@ -139,10 +155,12 @@ export class TransmissionSpectrumNode extends VBox {
       fill: InterferometryLabColors.textColorProperty,
     });
 
-    const axisLabel = new Text(StringManager.getInstance().getCommonStrings().wavelengthStringProperty, {
-      font: new PhetFont(LABEL_FONT_SIZE - 1),
-      fill: InterferometryLabColors.plotAxisColorProperty,
-    });
+    const axisRow = createHorizontalAxisRow(
+      minText,
+      createAxisText(strings.getCommonStrings().wavelengthStringProperty),
+      maxText,
+      options.width,
+    );
 
     const resolutionProperty = resolutionTextProperty(model);
     const resolutionLabel = new Text(resolutionProperty, {
@@ -152,20 +170,98 @@ export class TransmissionSpectrumNode extends VBox {
       visibleProperty: model.twinLineProperty,
     });
 
+    const description = describeSpectrum(model, halfSpanProperty);
+
     super({
       spacing: TRANSMISSION_SPECTRUM_NODE_SETTINGS.CONSTRUCTOR_SPACING,
       align: "center",
-      children: [title, chart, axisLabel, resolutionLabel],
+      children: [title, chart, axisRow, resolutionLabel],
+      accessibleParagraph: description.paragraphProperty,
     });
     this.multilink = multilink;
     this.resolutionProperty = resolutionProperty;
+    this.halfSpanProperty = halfSpanProperty;
+    this.description = description;
   }
 
   public override dispose(): void {
     this.multilink.dispose();
     this.resolutionProperty.dispose();
     super.dispose();
+    this.description.paragraphProperty.dispose();
+    for (const part of this.description.parts) {
+      part.dispose();
+    }
+    this.halfSpanProperty.dispose();
   }
+}
+
+/** Half-width of the plotted band of wavelengths, nm. */
+function createHalfSpanProperty(model: FabryPerotModel): TReadOnlyProperty<number> {
+  return new DerivedProperty(
+    [
+      model.freeSpectralRangeProperty,
+      model.resolutionLimitProperty,
+      model.twinLineProperty,
+      model.lineSeparationProperty,
+    ],
+    (fsrNm, limitPm, twinLine, separationPm) => {
+      const fullSpanNm = (SPAN_IN_FSR * fsrNm) / 2;
+      // Zoomed in on the pair when there is one, but never wider than the free
+      // spectral range — beyond that the neighbouring order wraps into view and
+      // the picture stops meaning anything.
+      return twinLine
+        ? Math.min(fullSpanNm, (TWIN_LINE_SPAN_FACTOR * Math.max(separationPm, limitPm)) / PM_PER_NM / 2)
+        : fullSpanNm;
+    },
+  );
+}
+
+/**
+ * The curve in words: how high, how wide and how far apart its peaks are, and
+ * where the source sits on them. Returns every Property that links the model, so
+ * that disposing of the node can let go of all of them.
+ */
+function describeSpectrum(
+  model: FabryPerotModel,
+  halfSpanProperty: TReadOnlyProperty<number>,
+): {
+  readonly paragraphProperty: TReadOnlyProperty<string>;
+  readonly parts: readonly TReadOnlyProperty<unknown>[];
+} {
+  const decimals = TRANSMISSION_SPECTRUM_NODE_SETTINGS.AXIS_DECIMALS;
+  const a11y = StringManager.getInstance().getFabryPerotA11yStrings();
+  const units = StringManager.getInstance().getUnitStrings();
+
+  const minProperty = new DerivedProperty(
+    [model.wavelengthProperty, halfSpanProperty],
+    (centerNm, halfSpanNm) => centerNm - halfSpanNm,
+  );
+  const maxProperty = new DerivedProperty(
+    [model.wavelengthProperty, halfSpanProperty],
+    (centerNm, halfSpanNm) => centerNm + halfSpanNm,
+  );
+  // Derived from the spec as well, because the transmission depends on everything in it.
+  const transmissionProperty = new DerivedProperty(
+    [model.wavelengthProperty, model.fringeSpecProperty],
+    (wavelengthNm) => model.transmissionAt(wavelengthNm),
+  );
+  const texts = [
+    lengthProperty(minProperty, decimals),
+    lengthProperty(maxProperty, decimals),
+    percentProperty(model.peakTransmissionProperty, 0),
+    unitProperty(model.resolutionLimitProperty, units.picometersStringProperty, 1),
+    lengthProperty(model.freeSpectralRangeProperty, decimals),
+    percentProperty(transmissionProperty, 0),
+  ] as const;
+
+  const paragraphProperty = new DerivedProperty(
+    [a11y.spectrumStringProperty, ...texts],
+    (pattern, min, max, peak, width, spacing, transmission) =>
+      StringUtils.fillIn(pattern, { min, max, peak, width, spacing, transmission }),
+  );
+
+  return { paragraphProperty, parts: [...texts, minProperty, maxProperty, transmissionProperty] };
 }
 
 /** "The two lines are (not) resolved", following the model's own criterion. */

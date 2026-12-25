@@ -35,7 +35,13 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { Line, Node, Text, VBox } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { spectrumVisibility } from "../../common/model/spectrum.js";
-import { lengthProperty, percentProperty } from "../../common/view/formatters.js";
+import {
+  createAxisText,
+  createHorizontalAxisRow,
+  createValueLabels,
+  VALUE_LABEL_GUTTER,
+} from "../../common/view/chartAxes.js";
+import { formatLength, lengthProperty, lengthStringProperties, percentProperty } from "../../common/view/formatters.js";
 import InterferometryLabColors from "../../InterferometryLabColors.js";
 import { LABEL_FONT_SIZE, MICHELSON_COARSE_RANGE_NM, PANEL_CORNER_RADIUS } from "../../InterferometryLabConstants.js";
 import { StringManager } from "../../i18n/StringManager.js";
@@ -94,8 +100,10 @@ export class CoherenceEnvelopeNode extends VBox {
     const common = strings.getCommonStrings();
     const michelson = strings.getMichelsonStrings();
 
+    const plotWidth = options.width - VALUE_LABEL_GUTTER;
+
     const chartTransform = new ChartTransform({
-      viewWidth: options.width,
+      viewWidth: plotWidth,
       viewHeight: options.height,
       modelXRange: new Range(-1, 1),
       modelYRange: new Range(VISIBILITY_MIN, VISIBILITY_MAX),
@@ -136,10 +144,18 @@ export class CoherenceEnvelopeNode extends VBox {
       clipArea: chartRectangle.getShape(),
     });
 
+    // The span rescales with the source, so its ends carry their values. They are
+    // also what makes the sodium beat period something to read off the curve.
+    const minText = createAxisText("");
+    const maxText = createAxisText("");
+
     const update = (): void => {
       const spectrum = model.lightSource.spectrumProperty.value;
       const groups = model.fringeSpecProperty.value.groups;
       const halfSpanNm = halfSpan(model.lightSource.coherenceLengthProperty.value, spectrum);
+
+      minText.string = formatLength(-halfSpanNm, COHERENCE_ENVELOPE_NODE_SETTINGS.AXIS_DECIMALS);
+      maxText.string = formatLength(halfSpanNm, COHERENCE_ENVELOPE_NODE_SETTINGS.AXIS_DECIMALS);
 
       const points: Vector2[] = [];
       for (let i = 0; i < SAMPLE_COUNT; i++) {
@@ -160,11 +176,14 @@ export class CoherenceEnvelopeNode extends VBox {
       }
     };
 
-    const multilink = Multilink.multilinkAny([model.fringeSpecProperty, model.pathDifferenceProperty], update);
+    const multilink = Multilink.multilinkAny(
+      [model.fringeSpecProperty, model.pathDifferenceProperty, ...lengthStringProperties()],
+      update,
+    );
 
     const chart = new Node({
-      children: [chartRectangle, clipped],
-      localBounds: new Bounds2(0, 0, options.width, options.height),
+      children: [chartRectangle, clipped, createValueLabels(chartTransform, [0, 1])],
+      localBounds: new Bounds2(-VALUE_LABEL_GUTTER, 0, plotWidth, options.height),
     });
 
     const title = new Text(michelson.visibilityCurveStringProperty, {
@@ -173,18 +192,19 @@ export class CoherenceEnvelopeNode extends VBox {
       maxWidth: options.width,
     });
 
-    const axisLabel = new Text(common.pathDifferenceStringProperty, {
-      font: new PhetFont(LABEL_FONT_SIZE - 1),
-      fill: InterferometryLabColors.plotAxisColorProperty,
-      maxWidth: options.width,
-    });
+    const axisRow = createHorizontalAxisRow(
+      minText,
+      createAxisText(common.pathDifferenceStringProperty),
+      maxText,
+      options.width,
+    );
 
     const description = describeEnvelope(model);
 
     super({
       spacing: COHERENCE_ENVELOPE_NODE_SETTINGS.CONSTRUCTOR_SPACING,
       align: "center",
-      children: [title, chart, axisLabel],
+      children: [title, chart, axisRow],
       accessibleParagraph: description.paragraphProperty,
     });
 

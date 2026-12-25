@@ -23,6 +23,7 @@ src/
     model/
       FringeSpec.ts                the model → renderer contract
       fringeIntensity.ts           pure per-point interference maths
+      fringePattern.ts             names the kind of pattern, for descriptions
       spectrum.ts                  coherence, line splitting, visibility
       refractiveIndex.ts           gases, N-BK7 Sellmeier, tilted plates
       LightSourceModel.ts          source selection → spectrum
@@ -30,6 +31,7 @@ src/
     view/
       FringePatternNode.ts         the renderer
       IntensityProfileNode.ts      intensity across a cut through the detector
+      chartAxes.ts                 axis numbers shared by the charts
       DetectorScreenNode.ts        bezelled detector + overlay layer
       OpticalTableNode.ts          breadboard background
       BeamPathNode.ts              a beam: bright core in a soft halo
@@ -75,8 +77,9 @@ Two things fall out of that boundary and both were the reason for drawing it:
 `FringeGroup` carries a per-colour path offset (`opdOffsetNm`) as well as the spectral group.
 That exists because dispersion is real: uncompensated glass in one arm is worth a different
 number of wavelengths to red light than to blue, so a single global path difference cannot
-describe the instrument. Each group gets its own offset and the renderer adds it before working
-out either the phase or the coherence envelope.
+describe the instrument. An optional second offset (`envelopeOffsetNm`) centres the coherence envelope,
+which follows the group index rather than the phase index; without dispersion the two are equal and it
+is left out.
 
 ## Key design decisions
 
@@ -91,9 +94,10 @@ one well. It is not used. Measured on a 2020-era laptop, at a 240 × 240 sample 
 | Broadband (12 groups) | ≈ 24 ms |
 
 A monochromatic frame is comfortably inside the 16 ms budget, and that is the case that has to
-stay smooth — it is what is on screen while a slider is being dragged. Broadband is handled by
-dropping to a 120 × 120 grid (a quarter of the pixels, ≈ 6 ms); broadband fringes are
-low-contrast and blurred, so the lost resolution is not visible.
+stay smooth — it is what is on screen while a slider is being dragged. More than six groups are handled
+by dropping to a 120 × 120 grid (a quarter of the pixels, ≈ 6 ms); fringes that broad are
+low-contrast and blurred, so the lost resolution is not visible. A filtered lamp of up to 18 nm uses
+six groups and keeps the fine grid.
 
 Against that, staying on the CPU keeps the physics in one testable TypeScript module instead of
 duplicated into GLSL, and there is no WebGL context to lose or fall back from. If a future screen
@@ -104,6 +108,12 @@ repaint. Path difference depends only on position, so it is computed once per pi
 every colour in the spectrum; the per-group constants (display colour, share of power, exposure,
 white balance) are folded into the plan up front. The per-pixel work is then just calls into the
 shared physics module.
+
+**Cell averages for the Fabry-Pérot.** At high finesse a ring is far narrower than a grid cell, and
+sampling the cell's centre misses most of it: the rings break into dots. `airyMeanIntensity()` averages
+the Airy function over the cell's range of path difference instead, using its closed-form integral, so a
+ring too narrow to resolve comes out dim but unbroken. The model's `exposure` then brightens the pattern
+when that happens. Two-beam fringes are always wide enough to sample.
 
 **Canvas placement.** The sample pixels are uploaded to a reusable offscreen canvas with
 `putImageData`, then drawn into Scenery's canvas with `drawImage`. The latter respects the
@@ -134,9 +144,18 @@ chart draws.
 
 The Michelson's visibility readout and coherence curve use the `FringeSpec` groups, including
 their dispersive path offsets, so removing the compensator changes both measurements as well
-as the detector image. The Mach-Zehnder's port percentages average intensity on a grid that
-resolves the shortest wavelength's fringes along each tilted axis. An axis without tilt needs
-only one sample; a fixed coarse grid can alias rapid fringes into a falsely bright or dark port.
+as the detector image. The Mach-Zehnder's port percentages average intensity over the detector.
+With no ring term the path difference is linear in position, so its values have a trapezoidal
+distribution and the average is a single integral over path difference, sampled finely enough for the
+shortest wavelength; a fixed coarse grid can alias rapid fringes into a falsely bright or dark port.
+Port B is one minus port A.
+
+`TransmissionSpectrumNode` plots `FabryPerotModel.transmissionCurve()`, which adds samples at and around
+every resonance to an even grid. The even grid alone steps over sharp peaks and draws them too short.
+
+**The axes carry numbers.** `chartAxes.ts` labels 0 and 1 on each value axis and the two ends of each
+horizontal axis. The coherence curve and the transmission spectrum rescale themselves, so without the
+end values nothing could be measured from them.
 
 **Both charts pad their value axis past the reachable range** (−0.06 to 1.08 rather than 0 to 1).
 The traces that matter most are the flat ones: a dark port pinned at zero, a constant total pinned
@@ -192,8 +211,8 @@ summed. `VisibleColor` is still fine for single-wavelength UI chrome; it is simp
 Template-owned `src/common/TimeModel.ts` (options API) is composed into the two models that evolve
 on their own: `MachZehnderModel` (`new TimeModel({ initiallyPlaying: true })`, so photons flow
 immediately) and `FabryPerotModel` (starting paused). Each also exposes `stepOnce()`, which
-advances one frame's worth regardless of the clock — a handful of photons, or a three-hundredth of
-a cavity sweep. `createTimeControl()` in `controlFactory.ts` binds both to a `TimeControlNode`.
+advances a little regardless of the clock — one frame's worth of photons, or a step of the cavity
+sweep short enough not to jump over a transmission peak. `createTimeControl()` in `controlFactory.ts` binds both to a `TimeControlNode`.
 
 The Fabry-Pérot's "Scan the spacing" checkbox was replaced by that control rather than joined to
 it: `scanningProperty` and `timer.isPlayingProperty` would have been two ways to stop the same
@@ -215,8 +234,13 @@ up to 6000 of them (`MAX_PHOTON_MARKS`), they are never interactive, and at that
 ## Accessibility
 
 Each screen has a live `ScreenSummaryContent` whose current-details paragraph names the *kind* of
-pattern on the detector (rings, bars, one flat fringe or none), derived from visibility,
-`opdSpread()` and tilt; that is what a sighted user reads at a glance.
+pattern on the detector; that is what a sighted user reads at a glance. For the Michelson,
+`classifyFringePattern()` in `common/model/fringePattern.ts` decides between rings, bars, one flat
+fringe and none from the `FringeSpec` itself: it compares the ring and wedge terms rather than testing
+the tilt alone, and looks for visible fringes over the whole detector rather than at its centre. The
+intensity trace uses the same function to say why a flat trace is flat. For the Fabry-Pérot,
+`ringPatternProperty` reports whether the centre is bright and how many rings surround it. Controls
+whose effect is not obvious from their name carry an `accessibleHelpText`.
 
 ### Keyboard steps are a per-control decision
 
@@ -227,7 +251,7 @@ output changes. Every control sets its own arrow, shift-arrow and page steps, an
 are only usable from the keyboard at their finest step. That is also why all three screens'
 keyboard help (`InterferometryLabKeyboardHelpContent`) leads with `SliderControlsKeyboardHelpSection`.
 Mach-Zehnder and Fabry-Pérot pass `{ includeTimeControls: true }` (Mach-Zehnder also
-`includeComboBox` for its beam-mode combo box) so the dialog also includes
+`includeComboBox` for its light-source combo box) so the dialog also includes
 `TimeControlsKeyboardHelpSection` for the `TimeControlNode`'s global `Alt+K` play/pause toggle;
 Michelson has no clock.
 
@@ -244,6 +268,8 @@ so the control reads micrometres while the model keeps nanometres.
 | `tests/fringeIntensity.test.ts` | detector geometry, two-beam and Airy intensity, finesse, `intensityProfile` (including the two ports summing to a constant) |
 | `tests/refractiveIndex.test.ts` | Sellmeier against published indices, Gladstone-Dale, tilted plates |
 | `tests/interferometerModels.test.ts` | all three screen models: derived values, controls, reset |
+| `tests/fringePattern.test.ts` | the words used for the pattern and for a flat intensity trace |
+| `tests/opticDrawing.test.ts` | law of reflection for the drawn optics, hue of deep red |
 | `tests/TimeModel.test.ts` | template-owned play/pause clock |
 | `tests/memory-leak.test.ts` | WeakRef/GC disposal via `tests/helpers/memoryLeak.ts` (`TimeModel`, `BeamPathNode`, `FringePatternNode`, `PhotonMarksNode`, `IntensityProfileNode`, `CoherenceEnvelopeNode`, `TransmissionSpectrumNode`) |
 
@@ -255,7 +281,8 @@ Additional suites:
 
 - **Browser:** `tests/browser/fringe-rendering.spec.ts` (`npm run test:browser`) checks that
   detector pixels respect the node's translation, scale, clipping and opacity, which happy-dom
-  cannot render.
+  cannot render. `tests/browser/layout.spec.ts` checks that every screen fits the window in every
+  language, with each source and beam mode.
 - **Fuzz & soak:** `tests/fuzz/fuzz.spec.ts` (`npm run test:fuzz`) and headless/browser memory
   soaks in `tests/soak/headless.soak.ts` and `tests/soak/browser.spec.ts` (`npm run test:soak`).
 

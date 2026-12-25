@@ -6,11 +6,12 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  bk7GroupIndex,
   bk7Index,
   gasIndex,
   mediumOpticalPathDelta,
   plateOpticalPathDelta,
-  uncompensatedDispersionOpd,
+  uncompensatedDispersionOffsets,
 } from "../src/common/model/refractiveIndex.js";
 import {
   AIR_INDEX_STP,
@@ -113,14 +114,27 @@ describe("the gas-cell measurement", () => {
   });
 });
 
-describe("uncompensatedDispersionOpd", () => {
-  it("vanishes at the reference wavelength", () => {
-    expect(uncompensatedDispersionOpd(550, 550, 5e6)).toBeCloseTo(0, 10);
+describe("bk7GroupIndex", () => {
+  it("is n − λ dn/dλ", () => {
+    const step = 0.01;
+    for (const wavelengthNm of [450, 550, 650]) {
+      const slope = (bk7Index(wavelengthNm + step) - bk7Index(wavelengthNm - step)) / (2 * step);
+      expect(bk7GroupIndex(wavelengthNm)).toBeCloseTo(bk7Index(wavelengthNm) - wavelengthNm * slope, 6);
+    }
+  });
+});
+
+describe("uncompensatedDispersionOffsets", () => {
+  it("leaves a single line's pattern alone: a whole number of waves, at the envelope's peak", () => {
+    const offsets = uncompensatedDispersionOffsets(550, 550, 5e6);
+    const waves = offsets.opdOffsetNm / 550;
+    expect(waves).toBeCloseTo(Math.round(waves), 6);
+    expect(Math.abs(offsets.envelopeOffsetNm)).toBeLessThanOrEqual(550 / 2);
   });
 
-  it("has opposite signs either side of the reference", () => {
-    const blue = uncompensatedDispersionOpd(450, 550, 5e6);
-    const red = uncompensatedDispersionOpd(650, 550, 5e6);
+  it("puts the envelopes either side of the reference on opposite sides of zero", () => {
+    const blue = uncompensatedDispersionOffsets(450, 550, 5e6).envelopeOffsetNm;
+    const red = uncompensatedDispersionOffsets(650, 550, 5e6).envelopeOffsetNm;
     expect(Math.sign(blue)).toBe(-Math.sign(red));
   });
 
@@ -128,13 +142,9 @@ describe("uncompensatedDispersionOpd", () => {
     // White light stays coherent over about a micrometre. The residual glass
     // dispersion is orders of magnitude beyond that, which is exactly why the
     // compensator plate is not optional.
-    const spread = uncompensatedDispersionOpd(450, 550, 5e6) - uncompensatedDispersionOpd(650, 550, 5e6);
+    const spread =
+      uncompensatedDispersionOffsets(450, 550, 5e6).envelopeOffsetNm -
+      uncompensatedDispersionOffsets(650, 550, 5e6).envelopeOffsetNm;
     expect(Math.abs(spread)).toBeGreaterThan(50_000);
-  });
-
-  it("scales with the substrate thickness", () => {
-    const thin = uncompensatedDispersionOpd(450, 550, 1e6);
-    const thick = uncompensatedDispersionOpd(450, 550, 2e6);
-    expect(thick).toBeCloseTo(2 * thin, 8);
   });
 });

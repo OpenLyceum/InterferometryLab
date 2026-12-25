@@ -1,4 +1,5 @@
 import { roundSymmetric } from "scenerystack/dot";
+import { SPECTRAL_COLOR_SETTINGS } from "../../InterferometryLabConstants.js";
 
 /**
  * spectralColor.ts
@@ -25,8 +26,8 @@ import { roundSymmetric } from "scenerystack/dot";
  *
  * The colour matching functions are the multi-lobe Gaussian fits from Wyman,
  * Sloan & Shirley, "Simple Analytic Approximations to the CIE XYZ Color Matching
- * Functions" (JCGT 2013), accurate to well under a percent across the visible
- * band and far cheaper than a table lookup.
+ * Functions" (JCGT 2013), accurate to well under a percent of the peak across
+ * the visible band and far cheaper than a table lookup.
  */
 
 /** A single Gaussian lobe, skewed by having a different width on each side. */
@@ -34,6 +35,13 @@ function lobe(x: number, alpha: number, mu: number, sigma1: number, sigma2: numb
   const t = (x - mu) * (x < mu ? 1 / sigma1 : 1 / sigma2);
   return alpha * Math.exp(-0.5 * t * t);
 }
+
+/**
+ * Longest wavelength (nm) whose hue is taken from the fitted functions. Real
+ * deep reds all look the same red, but the fits' tails do not fall off together:
+ * past here green gains on red and the computed hue drifts back to orange.
+ */
+const LONGEST_FITTED_HUE_NM: number = SPECTRAL_COLOR_SETTINGS.LONGEST_FITTED_HUE_NM;
 
 /** CIE 1931 x̄ colour matching function. */
 function xBar(nm: number): number {
@@ -71,6 +79,13 @@ const EQUAL_ENERGY_RGB = [1.2044, 0.9484, 0.9088] as const;
  * spectrum rendering does.
  */
 export function wavelengthToLinearRgb(nm: number): readonly [number, number, number] {
+  if (nm > LONGEST_FITTED_HUE_NM) {
+    // The hue stays that of the last trusted wavelength; only the eye's response fades.
+    const [red, green, blue] = wavelengthToLinearRgb(LONGEST_FITTED_HUE_NM);
+    const fade = xBar(nm) / xBar(LONGEST_FITTED_HUE_NM);
+    return [red * fade, green * fade, blue * fade];
+  }
+
   const x = xBar(nm);
   const y = yBar(nm);
   const z = zBar(nm);

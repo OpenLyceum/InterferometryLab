@@ -37,7 +37,7 @@ import {
 import { dotRandom, Vector2 } from "scenerystack/dot";
 import type { TModel } from "scenerystack/joist";
 import { type FringeSpec, toFringeGroups } from "../../common/model/FringeSpec.js";
-import { intensityAt, tiltWedgeNm } from "../../common/model/fringeIntensity.js";
+import { intensityAt, intensityAtOpd, tiltWedgeNm } from "../../common/model/fringeIntensity.js";
 import { LightSourceModel } from "../../common/model/LightSourceModel.js";
 import { plateOpticalPathDelta } from "../../common/model/refractiveIndex.js";
 import { SourceType } from "../../common/model/SourceType.js";
@@ -65,7 +65,7 @@ const EXPOSURE: number = MACH_ZEHNDER_MODEL_SETTINGS.EXPOSURE;
 /** One frame's worth of emission, seconds — what the step-forward button advances. */
 const MANUAL_STEP_DT: number = MACHZEHNDERMODEL_TIME_STEP.SECONDS;
 
-/** Minimum quadrature resolution along an axis with a nonzero mirror wedge. */
+/** Fewest samples in any piece of the average over path difference. */
 const MIN_PORT_SAMPLES: number = MACH_ZEHNDER_MODEL_SETTINGS.MIN_PORT_SAMPLES;
 
 /** Samples per shortest-wavelength fringe, to keep the port average free of aliasing. */
@@ -259,7 +259,16 @@ export class MachZehnderModel implements TModel {
     this.portBSpecProperty = makePort(Math.PI);
 
     this.portAFractionProperty = new DerivedProperty([this.portASpecProperty], (spec) => portFraction(spec));
-    this.portBFractionProperty = new DerivedProperty([this.portBSpecProperty], (spec) => portFraction(spec));
+    this.portBFractionProperty = new DerivedProperty([this.portAFractionProperty], (fractionA) => 1 - fractionA);
+
+    // Photons already detected belong to the pattern that was there when they
+    // landed. Once anything changes that pattern, keeping them would show a
+    // mixture of two experiments, so the record starts again.
+    this.portASpecProperty.lazyLink(() => {
+      if (this.photonsEmittedProperty.value > 0) {
+        this.clearCounts();
+      }
+    });
   }
 
   /** Clears the photon counts and the accumulated marks. */
@@ -381,30 +390,49 @@ function pushMark(marks: PhotonMark[], position: Vector2): void {
 
 /**
  * Mean intensity over the detector for one port, as a fraction of the total
- * light. Resolve the shortest-wavelength fringes on each axis before averaging;
- * a fixed grid can repeatedly land on dark fringes and misreport a bright port.
- * The Mach-Zehnder has no ring term, so an axis without tilt needs only one sample.
+ * light.
+ *
+ * With no ring term the path difference is c + a·u + b·v, and over a square
+ * detector the values it takes have a trapezoidal distribution: flat out to
+ * |a − b| either side of c, then falling linearly to zero at |a| + |b|. So the
+ * average over the square is a single weighted integral over path difference,
+ * taken here piece by piece so that no sample interval straddles a corner of the
+ * trapezoid. Each piece resolves the shortest-wavelength fringes; a fixed grid
+ * can repeatedly land on dark fringes and misreport a bright port.
  */
 function portFraction(spec: FringeSpec): number {
-  const shortestWavelength = Math.min(...spec.groups.map((group) => group.wavelengthNm));
-  const samplesForTilt = (tiltNm: number): number =>
-    tiltNm === 0
-      ? 1
-      : Math.max(MIN_PORT_SAMPLES, Math.ceil((PORT_SAMPLES_PER_FRINGE * 2 * Math.abs(tiltNm)) / shortestWavelength));
-  const samplesX = samplesForTilt(spec.geometry.tiltXNm);
-  const samplesY = samplesForTilt(spec.geometry.tiltYNm);
+  const { constantOpdNm, tiltXNm, tiltYNm } = spec.geometry;
   const scratch = new Float64Array(spec.groups.length);
-  let total = 0;
-
-  for (let iy = 0; iy < samplesY; iy++) {
-    const v = (2 * (iy + 0.5)) / samplesY - 1;
-    for (let ix = 0; ix < samplesX; ix++) {
-      const u = (2 * (ix + 0.5)) / samplesX - 1;
-      total += intensityAt(spec, u, v, scratch);
-    }
+  const outerNm = Math.abs(tiltXNm) + Math.abs(tiltYNm);
+  if (outerNm === 0) {
+    return intensityAtOpd(spec, constantOpdNm, scratch);
   }
+
+  const innerNm = Math.abs(Math.abs(tiltXNm) - Math.abs(tiltYNm));
+  const shortestWavelength = Math.min(...spec.groups.map((group) => group.wavelengthNm));
+  let total = 0;
+  let totalWeight = 0;
+
+  const addPiece = (startNm: number, endNm: number): void => {
+    const widthNm = endNm - startNm;
+    if (widthNm <= 0) {
+      return;
+    }
+    const samples = Math.max(MIN_PORT_SAMPLES, Math.ceil((PORT_SAMPLES_PER_FRINGE * widthNm) / shortestWavelength));
+    for (let i = 0; i < samples; i++) {
+      const offsetNm = startNm + (widthNm * (i + 0.5)) / samples;
+      const density = Math.abs(offsetNm) <= innerNm ? 1 : (outerNm - Math.abs(offsetNm)) / (outerNm - innerNm);
+      const weight = (density * widthNm) / samples;
+      total += weight * intensityAtOpd(spec, constantOpdNm + offsetNm, scratch);
+      totalWeight += weight;
+    }
+  };
+
+  addPiece(-outerNm, -innerNm);
+  addPiece(-innerNm, innerNm);
+  addPiece(innerNm, outerNm);
 
   // Each port's mean intensity is already scaled so that the two ports' means
   // add to 1: exposure halves a peak of 2, and the ports are complementary.
-  return total / (samplesX * samplesY);
+  return total / totalWeight;
 }

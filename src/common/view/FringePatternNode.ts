@@ -33,7 +33,7 @@ import { combineOptions, type StrictOmit } from "scenerystack/phet-core";
 import { CanvasNode, type CanvasNodeOptions } from "scenerystack/scenery";
 import { FRINGE_SAMPLES_BROADBAND, FRINGE_SAMPLES_MONOCHROMATIC } from "../../InterferometryLabConstants.js";
 import type { FringeSpec } from "../model/FringeSpec.js";
-import { airyIntensity, opticalPathDifference, twoBeamIntensity } from "../model/fringeIntensity.js";
+import { interferenceIntensity, opdHalfRangeOverCell, opticalPathDifference } from "../model/fringeIntensity.js";
 import { lineVisibility } from "../model/spectrum.js";
 import { encodeSrgb, wavelengthToLinearRgb } from "./spectralColor.js";
 
@@ -48,6 +48,7 @@ type GroupPlan = {
   readonly wavelengthNm: number;
   readonly bandwidthNm: number;
   readonly opdOffsetNm: number;
+  readonly envelopeOffsetNm: number;
   readonly red: number;
   readonly green: number;
   readonly blue: number;
@@ -160,6 +161,7 @@ export class FringePatternNode extends CanvasNode {
         wavelengthNm: group.wavelengthNm,
         bandwidthNm: group.bandwidthNm,
         opdOffsetNm: group.opdOffsetNm,
+        envelopeOffsetNm: group.envelopeOffsetNm ?? group.opdOffsetNm,
         red: red * scale,
         green: green * scale,
         blue: blue * scale,
@@ -195,17 +197,24 @@ export class FringePatternNode extends CanvasNode {
         // reused by every colour in the spectrum.
         const opdNm = opticalPathDifference(geometry, u, v);
 
+        // Fabry-Pérot rings can be narrower than a cell, so they are averaged
+        // over the cell's range of path difference. Two-beam fringes never are.
+        const opdHalfRangeNm = terms.kind === "multi-beam" ? opdHalfRangeOverCell(geometry, u, v, 2 / n) : 0;
+
         let red = 0;
         let green = 0;
         let blue = 0;
 
         for (const plan of plans) {
-          const groupOpdNm = opdNm + plan.opdOffsetNm;
-          const visibility = contrast * lineVisibility(groupOpdNm, plan.wavelengthNm, plan.bandwidthNm);
-          const intensity =
-            terms.kind === "two-beam"
-              ? twoBeamIntensity(groupOpdNm, plan.wavelengthNm, terms, visibility)
-              : airyIntensity(groupOpdNm, plan.wavelengthNm, terms, visibility);
+          const visibility =
+            contrast * lineVisibility(opdNm + plan.envelopeOffsetNm, plan.wavelengthNm, plan.bandwidthNm);
+          const intensity = interferenceIntensity(
+            opdNm + plan.opdOffsetNm,
+            opdHalfRangeNm,
+            plan.wavelengthNm,
+            terms,
+            visibility,
+          );
 
           red += intensity * plan.red;
           green += intensity * plan.green;

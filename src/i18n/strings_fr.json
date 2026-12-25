@@ -88,6 +88,7 @@
     "reflectance": "Réflectance des miroirs",
     "absorptance": "Absorption des miroirs",
     "spacing": "Écartement des miroirs",
+    "fineSpacing": "Écartement fin",
     "scanCavity": "Balayer l'écartement",
     "finesse": "Finesse",
     "freeSpectralRange": "Intervalle spectral libre",
@@ -97,6 +98,7 @@
     "sourceLines": "Source",
     "twinLine": "Ajouter une seconde raie",
     "lineSeparation": "Écart entre les raies",
+    "resolutionLimit": "Plus petit écart résoluble",
     "spectrum": "Spectre de transmission",
     "resolved": "Les deux raies sont résolues",
     "unresolved": "Les deux raies ne sont pas résolues"
@@ -104,7 +106,9 @@
   "a11y": {
     "common": {
       "intensityProfileFringes": "Un tracé de l'intensité au milieu du détecteur : {{count}} franges brillantes, avec un contraste de {{contrast}}.",
-      "intensityProfileFlat": "Un tracé de l'intensité au milieu du détecteur. Il est plat — tout le champ repose sur une seule frange."
+      "intensityProfileFlat": "Un tracé de l'intensité au milieu du détecteur. Il est plat — tout le champ repose sur une seule frange.",
+      "intensityProfileParallel": "Un tracé de l'intensité au milieu du détecteur. Il est plat — les franges sont parallèles à cette ligne.",
+      "intensityProfileNoFringes": "Un tracé de l'intensité au milieu du détecteur. Il est plat — les faisceaux n'y interfèrent pas de façon visible."
     },
     "michelson": {
       "screenSummary": {
@@ -124,12 +128,17 @@
         "bandwidth": "Largeur spectrale de la source",
         "coarse": "Déplacement grossier du miroir mobile",
         "micrometer": "Micromètre du miroir mobile",
+        "micrometerHelpText": "Déplace le même miroir de quelques nanomètres. Une demi-longueur d'onde de déplacement décale la figure d'une frange.",
         "zeroTheArms": "Égaliser les bras",
+        "zeroTheArmsHelpText": "Place le miroir là où la différence de marche est nulle, en tenant compte de la cuve à gaz.",
         "resetCount": "Remettre le compteur de franges à zéro",
         "tiltHorizontal": "Inclinaison du miroir fixe autour de l'axe vertical",
         "tiltVertical": "Inclinaison du miroir fixe autour de l'axe horizontal",
+        "tiltHelpText": "Incliner le miroir met les deux faisceaux en biais l'un par rapport à l'autre et étale la figure en franges rectilignes.",
         "compensatorPlate": "Lame compensatrice dans le faisceau",
+        "compensatorPlateHelpText": "Donne la même épaisseur de verre aux deux bras. Sans elle, les franges en lumière blanche se brouillent.",
         "insertCell": "Cuve à gaz dans le faisceau",
+        "insertCellHelpText": "La lumière traverse la cuve deux fois. Change la pression et compte les franges qui défilent pour mesurer l'indice du gaz.",
         "pressure": "Pression de la cuve à gaz"
       },
       "responses": {
@@ -155,16 +164,22 @@
         "wavelength": "Longueur d'onde de la source",
         "bandwidth": "Largeur spectrale de la source",
         "pathImbalance": "Déséquilibre des bras",
+        "pathImbalanceHelpText": "Allonge un bras par rapport à l'autre, ce qui fait passer la lumière d'un port à l'autre.",
         "tiltHorizontal": "Inclinaison du miroir autour de l'axe vertical",
         "tiltVertical": "Inclinaison du miroir autour de l'axe horizontal",
+        "tiltHelpText": "Incliner le miroir met les deux faisceaux en biais l'un par rapport à l'autre et étale la figure en franges rectilignes.",
         "insertSample": "Lame échantillon dans le faisceau",
         "thickness": "Épaisseur de l'échantillon",
         "index": "Indice de réfraction de l'échantillon",
         "slideTilt": "Inclinaison de la lame échantillon",
+        "slideTiltHelpText": "Incliner la lame allonge le trajet qui la traverse, ce qui fait varier le chemin optique ajouté de façon continue.",
         "mode": "Mode du faisceau",
         "photonRate": "Taux d'émission des photons",
+        "photonEmission": "Émission des photons",
         "whichPath": "Marqueur de chemin",
-        "clearCounts": "Effacer les comptages de photons"
+        "whichPathHelpText": "Enregistre le chemin suivi par chaque photon. On peut alors distinguer les deux chemins, donc l'interférence disparaît.",
+        "clearCounts": "Effacer les comptages de photons",
+        "clearCountsHelpText": "Les comptages s'effacent aussi dès qu'un réglage modifie la figure."
       },
       "responses": {
         "whichPathOn": "Marqueur de chemin activé ; la figure d'interférence disparaît.",
@@ -177,21 +192,34 @@
     "fabryPerot": {
       "screenSummary": {
         "playArea": "Un interféromètre de Fabry-Pérot. La lumière entre dans une cavité formée de deux miroirs partiellement réfléchissants et y fait de nombreux allers-retours avant d'en sortir, de sorte que de nombreux faisceaux interfèrent à la fois et que les anneaux transmis sont bien plus fins que des franges à deux ondes.",
-        "controlArea": "La zone de contrôle comporte la longueur d'onde de la source et une seconde raie facultative, la réflectance, l'absorption et l'écartement des miroirs de la cavité, et un bouton Tout réinitialiser qui ramène la simulation à son état initial.",
+        "controlArea": "La zone de contrôle comporte la longueur d'onde de la source et une seconde raie facultative, la réflectance, l'absorption, l'écartement et l'écartement fin des miroirs de la cavité, un balayage de l'écartement que l'on peut mettre en pause et faire avancer pas à pas, et un bouton Tout réinitialiser qui ramène la simulation à son état initial.",
         "interactionHint": "Augmente la réflectance des miroirs et regarde les anneaux larges se resserrer en pics fins."
       },
-      "currentDetails": "La réflectance des miroirs est {{reflectance}}, ce qui donne une finesse de {{finesse}}. L'écartement de la cavité est {{spacing}} et l'intervalle spectral libre est {{freeSpectralRange}}. {{resolutionDetail}}",
+      "currentDetails": "La réflectance des miroirs est {{reflectance}}, ce qui donne une finesse de {{finesse}} et une transmission maximale de {{peakTransmission}}. L'écartement de la cavité est {{spacing}} et l'intervalle spectral libre est {{freeSpectralRange}}. {{patternDetail}} {{scanDetail}} {{resolutionDetail}}",
+      "brightCenterDetail": "Le centre du détecteur est brillant. Nombre d'anneaux brillants autour : {{rings}}.",
+      "darkCenterDetail": "Le centre du détecteur est sombre. Nombre d'anneaux brillants autour : {{rings}}.",
+      "unlitDetail": "Le détecteur est noir, car les miroirs réfléchissent ou absorbent toute la lumière.",
+      "scanRunningDetail": "Le balayage de l'écartement des miroirs est en cours.",
+      "scanPausedDetail": "Le balayage est en pause.",
       "resolvedDetail": "Les deux raies de la source sont résolues.",
       "unresolvedDetail": "Les deux raies de la source ne sont pas résolues.",
       "singleLineDetail": "La source ne comporte qu'une seule raie.",
+      "spectrum": "Une courbe de la transmission de la cavité en fonction de la longueur d'onde, de {{min}} à {{max}}. Ses pics atteignent {{peak}}, ont une largeur à mi-hauteur de {{width}} et se répètent tous les {{spacing}}. Au centre de la courbe, à la longueur d'onde de la source, la transmission est de {{transmission}}.",
       "controls": {
         "wavelength": "Longueur d'onde de la source",
         "twinLine": "Seconde raie de la source",
+        "twinLineHelpText": "Ajoute une raie de longueur d'onde proche de la première, pour vérifier si la cavité peut les séparer.",
         "lineSeparation": "Écart entre les deux raies de la source",
         "reflectance": "Réflectance des miroirs",
+        "reflectanceHelpText": "Une réflectance plus élevée donne des anneaux et des pics plus fins.",
         "absorptance": "Absorption des miroirs",
+        "absorptanceHelpText": "La part de lumière perdue à chaque miroir. Elle affaiblit les pics sans les déplacer.",
         "spacing": "Écartement des miroirs",
-        "scanCavity": "Balayer l'écartement des miroirs"
+        "spacingHelpText": "Une cavité plus large sépare des raies plus proches, mais son intervalle spectral libre est plus petit.",
+        "fineSpacing": "Réglage fin de l'écartement des miroirs",
+        "fineSpacingHelpText": "Modifie l'écartement de quelques nanomètres, pour accorder la cavité sur un pic de transmission.",
+        "scanCavity": "Balayer l'écartement des miroirs",
+        "scanCavityHelpText": "Fait varier l'écartement dans un sens puis dans l'autre, sur environ trois ordres d'interférence. Mets le balayage en pause et avance pas à pas pour t'arrêter sur un pic."
       },
       "responses": {
         "twinLineAdded": "Seconde raie ajoutée à la source.",

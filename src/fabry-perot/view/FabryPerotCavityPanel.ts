@@ -15,13 +15,14 @@ import { FABRY_PEROT_CAVITY_PANEL_SETTINGS } from "../../InterferometryLabConsta
  */
 
 import { UnitConversionProperty } from "scenerystack/axon";
-import { Text, VBox } from "scenerystack/scenery";
-import { PhetFont } from "scenerystack/scenery-phet";
-import { createTimeControl } from "../../common/view/controlFactory.js";
 import { InterferometryLabNumberControl } from "../../common/view/InterferometryLabNumberControl.js";
 import { TitledPanel } from "../../common/view/TitledPanel.js";
-import InterferometryLabColors from "../../InterferometryLabColors.js";
-import { ABSORPTANCE_RANGE, LABEL_FONT_SIZE, NM_PER_UM, REFLECTANCE_RANGE } from "../../InterferometryLabConstants.js";
+import {
+  ABSORPTANCE_RANGE,
+  CAVITY_FINE_SPACING_RANGE_NM,
+  NM_PER_UM,
+  REFLECTANCE_RANGE,
+} from "../../InterferometryLabConstants.js";
 import { StringManager } from "../../i18n/StringManager.js";
 import type { FabryPerotModel } from "../model/FabryPerotModel.js";
 
@@ -38,6 +39,7 @@ export class FabryPerotCavityPanel extends TitledPanel {
       REFLECTANCE_RANGE,
       {
         accessibleName: a11y.reflectanceStringProperty,
+        accessibleHelpText: a11y.reflectanceHelpTextStringProperty,
         decimals: 2,
         delta: FABRY_PEROT_CAVITY_PANEL_SETTINGS.REFLECTANCE_CONTROL_DELTA,
         keyboardStep: FABRY_PEROT_CAVITY_PANEL_SETTINGS.REFLECTANCE_CONTROL_KEYBOARD_STEP,
@@ -56,6 +58,7 @@ export class FabryPerotCavityPanel extends TitledPanel {
       ABSORPTANCE_RANGE,
       {
         accessibleName: a11y.absorptanceStringProperty,
+        accessibleHelpText: a11y.absorptanceHelpTextStringProperty,
         decimals: 3,
         delta: FABRY_PEROT_CAVITY_PANEL_SETTINGS.ABSORPTANCE_CONTROL_DELTA,
         keyboardStep: FABRY_PEROT_CAVITY_PANEL_SETTINGS.ABSORPTANCE_CONTROL_KEYBOARD_STEP,
@@ -76,6 +79,7 @@ export class FabryPerotCavityPanel extends TitledPanel {
       spacingMicrometersProperty.range,
       {
         accessibleName: a11y.spacingStringProperty,
+        accessibleHelpText: a11y.spacingHelpTextStringProperty,
         valuePattern: units.micrometersStringProperty,
         decimals: 1,
         delta: FABRY_PEROT_CAVITY_PANEL_SETTINGS.SPACING_CONTROL_DELTA,
@@ -85,25 +89,30 @@ export class FabryPerotCavityPanel extends TitledPanel {
       },
     );
 
-    // The sweep is a clock, not a setting, so it gets a clock's controls. Being
-    // able to stop it is the point: a transmission peak is narrow at high
-    // finesse and goes past in a fraction of a second, and the step button walks
-    // onto one a frame at a time.
-    const scanControl = new VBox({
-      align: "left",
-      spacing: FABRY_PEROT_CAVITY_PANEL_SETTINGS.SCAN_CONTROL_SPACING,
-      children: [
-        new Text(fabryPerot.scanCavityStringProperty, {
-          font: new PhetFont(LABEL_FONT_SIZE),
-          fill: InterferometryLabColors.textColorProperty,
-          maxWidth: contentWidth,
-        }),
-        createTimeControl(model.timer.isPlayingProperty, () => model.stepOnce(), a11y.scanCavityStringProperty),
-      ],
-    });
+    // One interference order is half a wavelength of spacing, so the control above
+    // steps over several at once. This one can hold the cavity on a peak.
+    const fineSpacingControl = new InterferometryLabNumberControl(
+      fabryPerot.fineSpacingStringProperty,
+      model.fineSpacingProperty,
+      CAVITY_FINE_SPACING_RANGE_NM,
+      {
+        accessibleName: a11y.fineSpacingStringProperty,
+        accessibleHelpText: a11y.fineSpacingHelpTextStringProperty,
+        valuePattern: units.nanometersStringProperty,
+        decimals: 1,
+        delta: FABRY_PEROT_CAVITY_PANEL_SETTINGS.FINE_SPACING_CONTROL_DELTA,
+        keyboardStep: FABRY_PEROT_CAVITY_PANEL_SETTINGS.FINE_SPACING_CONTROL_KEYBOARD_STEP,
+        shiftKeyboardStep: FABRY_PEROT_CAVITY_PANEL_SETTINGS.FINE_SPACING_CONTROL_SHIFT_KEYBOARD_STEP,
+        pageKeyboardStep: FABRY_PEROT_CAVITY_PANEL_SETTINGS.FINE_SPACING_CONTROL_PAGE_KEYBOARD_STEP,
+      },
+    );
 
-    super(fabryPerot.cavityStringProperty, [reflectanceControl, absorptanceControl, spacingControl, scanControl], {
-      contentWidth,
-    });
+    super(
+      fabryPerot.cavityStringProperty,
+      [reflectanceControl, absorptanceControl, spacingControl, fineSpacingControl],
+      {
+        contentWidth,
+      },
+    );
   }
 }
