@@ -27,6 +27,7 @@ import "./splash.js";
 
 import type { TBrand } from "scenerystack/brand";
 import { brand, madeWithSceneryStackOnDark, madeWithSceneryStackOnLight } from "scenerystack/brand";
+import { installEmbeddedTheme } from "./embeddedTheme.js";
 
 const Brand: TBrand = {
   // Must match the brand id passed to init() in src/init.ts
@@ -49,3 +50,4 @@ const Brand: TBrand = {
 };
 
 brand.register("Brand", Brand);
+installEmbeddedTheme();
