@@ -29,6 +29,7 @@ export function installEmbeddedTheme(): void {
 
 function isBookOrigin(origin: string): boolean {
   return (
+    origin === "https://quadriviumpress.com" ||
     origin === "https://quadriviumpress.github.io" ||
     origin === "https://openlyceum.github.io" ||
     /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)
