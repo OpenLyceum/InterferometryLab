@@ -29,7 +29,6 @@ const MIN_AVERAGED_HALF_RANGE_RAD: number = FRINGE_INTENSITY_SETTINGS.MIN_AVERAG
  *
  * The `cos θ` is the entire reason a Michelson shows rings: an off-axis ray
  * crosses the arm difference at a slant, so it sees slightly less of it.
- * @internal Exported for unit tests; not part of the application API.
  */
 export function axialCosine(geometry: FringeGeometry, u: number, v: number): number {
   const tanTheta = geometry.apertureTanTheta * Math.sqrt(u * u + v * v);
@@ -112,6 +111,7 @@ export function opdSpread(geometry: FringeGeometry): number {
  * @param wavelengthNm - wavelength of the spectral group, nm
  * @param terms - the two routes' intensities and any fixed phase offset
  * @param visibility - fringe contrast at this OPD, 0–1
+ * @internal Exported for unit tests; not part of the application API.
  */
 export function twoBeamIntensity(opdNm: number, wavelengthNm: number, terms: TwoBeamTerms, visibility: number): number {
   const phase = (TWO_PI * opdNm) / wavelengthNm + terms.extraPhaseRad;
@@ -172,6 +172,7 @@ export function reflectiveFinesse(reflectance: number): number {
  * @param wavelengthNm - wavelength of the spectral group, nm
  * @param terms - mirror reflectance, absorptance and any fixed phase offset
  * @param contrast - fringe contrast, 0–1
+ * @internal Exported for unit tests; not part of the application API.
  */
 export function airyIntensity(opdNm: number, wavelengthNm: number, terms: MultiBeamTerms, contrast: number): number {
   const delta = (TWO_PI * opdNm) / wavelengthNm + terms.extraPhaseRad;
@@ -240,6 +241,7 @@ function airyIntegral(center: number, halfRange: number, root: number): number {
  * @param wavelengthNm - wavelength of the spectral group, nm
  * @param terms - mirror reflectance, absorptance and any fixed phase offset
  * @param contrast - fringe contrast, 0–1
+ * @internal Exported for unit tests; not part of the application API.
  */
 export function airyMeanIntensity(
   opdNm: number,
